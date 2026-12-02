@@ -1,81 +1,30 @@
-# DBMS Laboratory Implementation Concepts
-## Stock Market Portfolio Management System
+# DBMS concepts → where to find them
 
-This document maps the 14 critical DBMS concepts to the concrete architectural implementation in this project.
+Every row points at real code and, where possible, a live screen you can open during a viva.
+"Lab" = Admin Console → DBMS Lab (sign in at `/admin/login`).
 
----
-
-### Concept 1: Primary Keys and Foreign Keys
-- **Primary Keys**: Used in every table to uniquely identify records (e.g., `Users.user_id`, `Stocks.stock_id`, `Transactions.transaction_id`).
-- **Foreign Keys**: Enforce referential integrity:
-  - `Transactions.user_id` $\rightarrow$ `Users.user_id` (`ON DELETE RESTRICT`)
-  - `Transactions.stock_id` $\rightarrow$ `Stocks.stock_id` (`ON DELETE RESTRICT`)
-  - `Portfolio.user_id` $\rightarrow$ `Users.user_id` (`ON DELETE CASCADE`)
-
-### Concept 2: One-to-Many and Many-to-Many Relationships
-- **1 : N (One-to-Many)**: One user executes many transactions; one stock records many historical price entries.
-- **M : N (Many-to-Many)**: A user can hold many stocks, and a stock can be held by many users. This is resolved via the junction table `Portfolio` and `Watchlist` with unique composite constraints.
-
-### Concept 3: Database Normalization (1NF, 2NF, 3NF)
-- Normalized from an unnormalized trading log to 3NF/BCNF. Eliminates update anomalies, duplicate user records, and partial dependencies.
-
-### Concept 4: SQL JOIN Operations
-- **INNER JOIN**: Extracts active holdings by joining `Portfolio`, `Users`, and `Stocks`.
-- **LEFT JOIN**: Displays all market stocks including those not currently held in any user's portfolio.
-- **RIGHT JOIN**: Evaluates stock-to-watchlist linkages.
-
-### Concept 5: Aggregate Functions (SUM, AVG, COUNT, MIN, MAX)
-- Used in `vw_portfolio_summary`, `vw_user_performance`, and report generation to compute `SUM(total_amount)`, `AVG(average_buy_price)`, `COUNT(DISTINCT stock_id)`, `MIN(current_price)`, and `MAX(current_price)`.
-
-### Concept 6: GROUP BY and HAVING Clauses
-- Aggregates holdings and transaction history per stock/sector, filtering with `HAVING COUNT(stock_id) >= 2`.
-
-### Concept 7: Nested Queries and Subqueries
-- **Scalar Subquery**: Finds stocks trading above market average (`WHERE current_price > (SELECT AVG(current_price) FROM Stocks)`).
-- **IN Subquery**: Identifies active traders in specific sectors.
-- **EXISTS Subquery**: Correlated lookup for users holding watchlist items.
-
-### Concept 8: Views for Portfolio Summaries
-- Four dedicated views:
-  1. `vw_portfolio_summary`
-  2. `vw_user_performance`
-  3. `vw_stock_market_overview`
-  4. `vw_daily_transaction_summary`
-
-### Concept 9: Stored Procedures for Buy and Sell Transactions
-- `sp_buy_stock`: Handles locking, cash check, balance reduction, weighted average price calculation, portfolio update, and audit logging.
-- `sp_sell_stock`: Handles share validation, oversell prevention, revenue calculation, cash credit, portfolio decrement/deletion, and audit logging.
-- `sp_update_stock_price`: Administrative procedure to revise prices and trigger history updates.
-
-### Concept 10: Triggers for Auditing and Maintaining Data Integrity
-- `trg_after_stock_price_update`: Automatically archives price ticks to `Stock_Price_History`.
-- `trg_prevent_negative_cash`: Enforces `cash_balance >= 0` at the database engine level.
-- `trg_prevent_negative_portfolio`: Enforces `total_quantity >= 0`.
-- `trg_after_user_registration_audit`: Automatically inserts an audit record on new user signups.
-
-### Concept 11: Indexing for Rapid Retrieval
-- B-Tree indexes created on `symbol`, `sector`, `user_id`, `stock_id`, `transaction_date`, and `(stock_id, recorded_at)` to eliminate full table scans during searches.
-
-### Concept 12: ACID Properties
-- **Atomicity**: In `sp_buy_stock`, cash deduction and portfolio increase either both happen or neither does.
-- **Consistency**: All CHECK, NOT NULL, and UNIQUE constraints guarantee valid states.
-- **Isolation**: Handled using `SELECT ... FOR UPDATE` row locks, preventing race conditions during concurrent trades.
-- **Durability**: InnoDB write-ahead redo logs guarantee committed trades persist across restarts.
-
-### Concept 13: COMMIT and ROLLBACK
-- Explicit transactional boundary blocks inside stored procedures and Python service handlers:
-  ```sql
-  START TRANSACTION;
-  -- Operations
-  IF error_condition THEN
-      ROLLBACK;
-  ELSE
-      COMMIT;
-  END IF;
-  ```
-
-### Concept 14: Constraints and Referential Integrity
-- `NOT NULL` on mandatory business fields.
-- `UNIQUE` on `email`, `symbol`, and `(user_id, stock_id)`.
-- `CHECK` constraints on prices, quantities, and balances.
-- `FOREIGN KEY ... ON DELETE CASCADE / RESTRICT`.
+| # | Concept | Implementation | Show it live |
+|---|---|---|---|
+| 1 | Primary / foreign keys | Every table has a PK; 22 FKs with chosen actions (`schema.sql`) | Lab → Schema explorer |
+| 2 | 1:1, 1:N, M:N | Orders↔Transactions (UNIQUE FK), Users→Orders, Users↔Stocks via Portfolio/Watchlist | Lab → ER diagram |
+| 3 | Integrity constraints | NOT NULL, UNIQUE, 36 CHECKs (price > 0, OHLC range, order type/limit rule, ledger direction) | Lab → Schema → CHECK constraints |
+| 4 | Referential actions | RESTRICT (history), CASCADE (holdings, alerts), SET NULL (audit actor) | Admin → delete a traded stock is refused |
+| 5 | Normalisation | Sectors split out; derived values only in views (`docs/NORMALIZATION.md`) | SQL lab → "Functional-dependency test" |
+| 6 | Joins | INNER, LEFT, RIGHT, FULL OUTER (UNION emulation), SELF, CROSS | SQL lab → Joins |
+| 7 | Aggregates, GROUP BY, HAVING | Sector stats, turnover, P&L reports | SQL lab → Aggregation |
+| 8 | Subqueries | Scalar, IN, correlated, EXISTS / NOT EXISTS | SQL lab → Subqueries |
+| 9 | Set operations | UNION ALL activity feed, INTERSECT, EXCEPT | SQL lab → Set operations |
+| 10 | Views | 13 views (quotes, portfolio, leaderboard, statements, reconciliation) | Lab → Views, triggers, procs |
+| 11 | Window functions | RANK, DENSE_RANK, ROW_NUMBER, LAG, SUM() OVER, AVG() OVER frames | Leaderboard, Funds statement, stock chart SMA |
+| 12 | CTEs | Top-N per group, recursive calendar | SQL lab → Advanced SQL |
+| 13 | Triggers | Candle upsert, alerts, immutable ledgers, state machine, default role | Set a price alert, then Admin → set price |
+| 14 | Stored procedures & functions | 8 procedures, 2 functions incl. cursor + loop (MySQL) | Lab → Views, triggers, procs; `CALL sp_buy_stock(...)` |
+| 15 | Indexing | 24 secondary B-tree indexes, composite ordering | SQL lab → "Index-backed range query" → EXPLAIN |
+| 16 | Transactions (ACID) | Every order: BEGIN → FOR UPDATE locks → SAVEPOINT → writes → COMMIT | Place an order: the SQL trace appears; Lab → ACID demos |
+| 17 | Concurrency control | MySQL row locks (REPEATABLE READ); SQLite BEGIN IMMEDIATE | Lab → ACID → Isolation (second session blocks) |
+| 18 | Savepoints / partial rollback | Rejected orders recorded after `ROLLBACK TO SAVEPOINT` | Try to oversell, then Orders → Rejected |
+| 19 | Recovery / durability | InnoDB redo log, SQLite WAL | Lab → ACID → Durability |
+| 20 | Consistency checks | Wallet = ledger, holdings = trades, FK check | Lab → Integrity checks (all must pass) |
+| 21 | DCL / privileges | Roles, least-privilege users, column-level GRANT (`database/security.sql`) | Run the script on MySQL, then `SHOW GRANTS` |
+| 22 | Security in the DB layer | Parameterised queries, hashed passwords, SHA-256 reset tokens, read-only console, masked credential columns | Lab → SQL lab: try `DELETE` or `SELECT password_hash` |
+| 23 | Catalog / metadata | `information_schema` (MySQL), `sqlite_master` + PRAGMA (SQLite) | Lab → ER diagram is generated from it |

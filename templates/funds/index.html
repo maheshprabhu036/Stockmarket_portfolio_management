@@ -1,0 +1,75 @@
+{% extends "_investor.html" %}
+{% from "_macros.html" import csrf, empty %}
+{% block title %}Funds{% endblock %}
+{% block content %}
+{% set f = summary %}
+<div class="page-head">
+  <div><h1>Funds</h1><p>Virtual cash wallet backed by an append-only ledger (<code>Fund_Transactions</code>).</p></div>
+  <span class="chip {{ 'up' if f.reconciled else 'down' }}"><i class="bi bi-{{ 'shield-check' if f.reconciled else 'exclamation-triangle' }}"></i>
+    Ledger {{ 'reconciled' if f.reconciled else 'MISMATCH' }}: wallet {{ f.cash_balance|inr }} = ledger {{ f.ledger_balance|inr }}</span>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="hero-equity h-100">
+      <div class="fs-12 muted fw-600 ls-up">Available to trade</div>
+      <div class="big-number num" data-cash>{{ f.cash_balance|inr }}</div>
+      <div class="d-flex gap-4 mt-3 flex-wrap">
+        <div class="kv"><span class="k">Reserved for open buy orders</span><span class="v num">{{ f.reserved|inr }}</span></div>
+        <div class="kv"><span class="k">Withdrawable</span><span class="v num">{{ [f.available, 0]|max|inr }}</span></div>
+      </div>
+      <div class="row g-2 mt-3">
+        <div class="col-6">
+          <form method="post" action="{{ url_for('funds.add') }}">
+            {{ csrf() }}
+            <label class="form-label">Add funds</label>
+            <div class="input-group"><span class="input-group-text">₹</span><input class="form-control num" name="amount" type="number" min="1" max="{{ max_deposit|int }}" step="0.01" placeholder="10000" required></div>
+            <div class="d-flex gap-1 mt-2">
+              {% for v in (5000, 25000, 100000) %}<button type="button" class="btn btn-soft btn-sm flex-fill" onclick="this.form.amount.value={{ v }}">+{{ v|compact }}</button>{% endfor %}
+            </div>
+            <button class="btn btn-success w-100 mt-2"><i class="bi bi-plus-circle"></i> Add via UPI</button>
+          </form>
+        </div>
+        <div class="col-6">
+          <form method="post" action="{{ url_for('funds.take') }}" data-confirm="Withdraw this amount to your linked bank account?">
+            {{ csrf() }}
+            <label class="form-label">Withdraw</label>
+            <div class="input-group"><span class="input-group-text">₹</span><input class="form-control num" name="amount" type="number" min="1" step="0.01" placeholder="5000" required></div>
+            <div class="fs-11 muted mt-2" style="min-height: 26px">Up to {{ [f.available, 0]|max|inr }}</div>
+            <button class="btn btn-soft w-100 mt-2"><i class="bi bi-bank"></i> Withdraw</button>
+          </form>
+        </div>
+      </div>
+      <div class="fs-11 text-faint mt-3"><i class="bi bi-info-circle"></i> Simulated payments. Each request is one transaction: wallet UPDATE + ledger INSERT + audit INSERT.</div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="row g-3 h-100">
+      <div class="col-6"><div class="stat"><div class="lbl">Total added</div><div class="val num">{{ f.added|inr }}</div><div class="sub">opening funds + deposits</div></div></div>
+      <div class="col-6"><div class="stat"><div class="lbl">Total withdrawn</div><div class="val num">{{ f.withdrawn|inr }}</div></div></div>
+      <div class="col-6"><div class="stat"><div class="lbl">Spent on buys</div><div class="val num">{{ f.spent|inr }}</div><div class="sub">incl. brokerage</div></div></div>
+      <div class="col-6"><div class="stat"><div class="lbl">Received from sells</div><div class="val num">{{ f.received|inr }}</div><div class="sub">net of brokerage</div></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="card-x">
+  <div class="hd"><h3><i class="bi bi-journal-text"></i> Ledger statement</h3>
+    <a class="btn btn-soft btn-sm" href="{{ url_for('reports.export_csv', type='fund_statement') }}"><i class="bi bi-download"></i> CSV</a></div>
+  {% if statement %}
+  <div class="tbl-wrap"><table class="tbl compact">
+    <thead><tr><th>#</th><th>Date & time</th><th>Type</th><th>Description</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th></tr></thead>
+    <tbody>
+    {% for e in statement %}
+      <tr><td class="mono fs-12 muted">{{ e.fund_txn_id }}</td><td class="fs-12">{{ e.created_at|dt }}</td>
+        <td><span class="chip {{ 'up' if e.direction == 'CREDIT' else 'down' }}">{{ e.txn_type.replace('_', ' ') }}</span></td>
+        <td class="fs-12">{{ e.description }}{% if e.reference_id %} <a class="muted" href="{{ url_for('transactions.index', transaction_id=e.reference_id) }}">· trade #{{ e.reference_id }}</a>{% endif %}</td>
+        <td class="r num down">{{ (e.amount|num) if e.direction == 'DEBIT' else '' }}</td>
+        <td class="r num up">{{ (e.amount|num) if e.direction == 'CREDIT' else '' }}</td>
+        <td class="r num fw-600">{{ e.running_balance|num }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}{{ empty('journal', 'No ledger entries') }}{% endif %}
+  <div class="ft">Running balance is computed with a window function: <code>SUM(±amount) OVER (PARTITION BY user_id ORDER BY created_at ROWS UNBOUNDED PRECEDING)</code> in <code>vw_fund_statement</code>.</div>
+</div>
+{% endblock %}

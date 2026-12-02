@@ -1,69 +1,40 @@
-{% extends "base.html" %}
-
-{% block title %}User Profile - StockPulse{% endblock %}
-{% block page_title %}Investor Profile & Account Settings{% endblock %}
-
+{% extends "_investor.html" %}
+{% from "_macros.html" import csrf, status %}
+{% block title %}Profile{% endblock %}
 {% block content %}
-<div class="row justify-content-center py-4">
-    <div class="col-lg-7 col-md-9">
-        <div class="card-custom p-4 p-md-5">
-            <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom border-secondary">
-                <div>
-                    <h4 class="fw-bold text-white mb-1"><i class="bi bi-person text-primary me-2"></i>Account Profile</h4>
-                    <p class="text-secondary small mb-0">View account specifications and update your contact profile</p>
-                </div>
-                <span class="badge {% if role == 'SUPER_ADMIN' %}bg-danger{% elif role == 'ADMIN' %}bg-warning text-dark{% else %}bg-primary{% endif %} px-3 py-2 fs-6">
-                    {{ role }}
-                </span>
-            </div>
-
-            <!-- Profile Summary Metrics -->
-            <div class="row g-2 mb-4">
-                <div class="col-sm-6">
-                    <div class="p-3 bg-dark rounded border border-secondary small">
-                        <span class="text-secondary d-block">Account Status</span>
-                        <strong class="text-success"><i class="bi bi-check-circle me-1"></i>{{ user.account_status }}</strong>
-                    </div>
-                </div>
-                <div class="col-sm-6">
-                    <div class="p-3 bg-dark rounded border border-secondary small">
-                        <span class="text-secondary d-block">Paper Trading Balance</span>
-                        <strong class="text-warning">₹{{ "{:,.2f}".format(user.cash_balance) }}</strong>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Profile Form -->
-            <form method="POST" action="{{ url_for('auth.profile') }}">
-                <div class="mb-3">
-                    <label class="form-label text-secondary small">User ID</label>
-                    <input type="text" class="form-control" value="#{{ user.user_id }}" readonly disabled>
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label text-secondary small">Email Address (Immutable)</label>
-                    <input type="email" class="form-control" value="{{ user.email }}" readonly disabled>
-                    <small class="text-muted">Email address serves as unique system identifier.</small>
-                </div>
-
-                <div class="mb-3">
-                    <label for="name" class="form-label text-secondary small">Full Name</label>
-                    <input type="text" name="name" id="name" class="form-control" value="{{ user.name }}" required>
-                </div>
-
-                <div class="mb-4">
-                    <label for="phone" class="form-label text-secondary small">Phone Number</label>
-                    <input type="tel" name="phone" id="phone" class="form-control" value="{{ user.phone }}" required>
-                </div>
-
-                <div class="d-flex justify-content-between align-items-center">
-                    <a href="{{ url_for('auth.change_password') }}" class="btn btn-outline-secondary btn-sm">
-                        <i class="bi bi-key me-1"></i> Change Password
-                    </a>
-                    <button type="submit" class="btn btn-primary px-4">Save Profile Changes</button>
-                </div>
-            </form>
-        </div>
+{% set u = current_user %}
+<div class="page-head"><div><h1>Profile & security</h1><p>Client ID SP{{ '%05d'|format(u.user_id) }}</p></div>
+  <a href="{{ url_for('auth.change_password_view') }}" class="btn btn-soft"><i class="bi bi-key"></i> Change password</a></div>
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card-x mb-3"><div class="bd">
+      <div class="d-flex align-items-center gap-3 mb-3"><span class="avatar lg">{{ u.name|initials }}</span>
+        <div><div class="fs-18 fw-700">{{ u.name }}</div><div class="muted">{{ u.email }}</div>
+          <div class="mt-1"><span class="role-badge {{ u.role }}">{{ u.role }}</span> {{ status(u.account_status) }}</div></div></div>
+      <form method="post" action="{{ url_for('auth.profile') }}">
+        {{ csrf() }}
+        <div class="mb-3"><label class="form-label">Full name</label><input class="form-control" name="name" value="{{ u.name }}" maxlength="100" required></div>
+        <div class="mb-3"><label class="form-label">Mobile</label><input class="form-control" name="phone" value="{{ u.phone }}" required></div>
+        <div class="mb-3"><label class="form-label">Email</label><input class="form-control" value="{{ u.email }}" disabled><div class="form-text">Email is your unique login (UNIQUE constraint) and cannot be changed.</div></div>
+        <button class="btn btn-primary">Save changes</button>
+      </form>
     </div>
+    <div class="ft d-flex justify-content-between"><span>Member since {{ u.created_at|dt('%d %b %Y') }}</span><span>Last sign-in {{ u.last_login_at|dt }}</span></div></div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card-x mb-3">
+      <div class="hd"><h3><i class="bi bi-shield-lock"></i> Recent sign-ins</h3><span class="fs-11 muted">vw_login_history</span></div>
+      <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>When</th><th>Portal</th><th>IP</th><th>Device</th><th>Result</th></tr></thead>
+        <tbody>{% for l in logins %}<tr><td class="fs-12">{{ l.attempted_at|dt }}</td><td class="fs-12">{{ l.portal }}</td><td class="mono fs-12">{{ l.ip_address }}</td>
+          <td class="fs-12 muted text-truncate" style="max-width: 200px">{{ l.user_agent }}</td><td>{{ status(l.status) }}</td></tr>
+        {% else %}<tr><td colspan="5" class="muted text-center">No sign-ins recorded</td></tr>{% endfor %}</tbody></table></div>
+    </div>
+    <div class="card-x">
+      <div class="hd"><h3><i class="bi bi-journal-text"></i> Account activity</h3><span class="fs-11 muted">Audit_Log</span></div>
+      <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>When</th><th>Action</th><th>Details</th></tr></thead>
+        <tbody>{% for a in activity %}<tr><td class="fs-12">{{ a.action_timestamp|dt }}</td><td><span class="chip">{{ a.action }}</span></td><td class="fs-12">{{ a.description }}</td></tr>
+        {% else %}<tr><td colspan="3" class="muted text-center">No activity</td></tr>{% endfor %}</tbody></table></div>
+    </div>
+  </div>
 </div>
 {% endblock %}

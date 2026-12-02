@@ -1,130 +1,71 @@
-{% extends "base.html" %}
-
-{% block title %}Stock Market - Indian Equities Registry{% endblock %}
-{% block page_title %}Indian Equities Market{% endblock %}
-
+{% extends "_investor.html" %}
+{% from "_macros.html" import sym, ltp, change, order_buttons, empty %}
+{% block title %}Market{% endblock %}
 {% block content %}
-<div class="container-fluid p-0">
-    <!-- Notice Banner -->
-    <div class="alert alert-dark border-secondary py-2 px-3 d-flex align-items-center justify-content-between mb-4 small">
-        <span class="text-secondary"><i class="bi bi-info-circle me-2 text-info"></i><strong>Demonstration Quotes:</strong> Equities quotes reflect demonstration prices for DBMS laboratory evaluation.</span>
-        {% if session.get('user_id') %}
-        <span class="text-white">Wallet: <strong>₹{{ "{:,.2f}".format(cash_balance) }}</strong></span>
-        {% endif %}
+<div class="page-head">
+  <div>
+    <div class="crumbs">Equity · NSE</div>
+    <h1>Stock screener</h1>
+    <p>{{ stocks|length }} instruments · prices stream live while the market is open</p>
+  </div>
+  <form class="filter-bar" method="get">
+    {% if selected_sector %}<input type="hidden" name="sector" value="{{ selected_sector }}">{% endif %}
+    <div class="position-relative">
+      <i class="bi bi-search position-absolute muted" style="left: 11px; top: 50%; transform: translateY(-50%)"></i>
+      <input class="form-control" name="q" value="{{ search }}" placeholder="Symbol or company" style="padding-left: 32px; width: 230px">
     </div>
+    <select class="form-select" name="sort" onchange="this.form.submit()">
+      {% for k, label in (('mcap_desc', 'Market cap'), ('change_desc', 'Top gainers'), ('change_asc', 'Top losers'), ('volume_desc', 'Volume'), ('price_desc', 'Price: high → low'), ('price_asc', 'Price: low → high'), ('symbol', 'Symbol A–Z')) %}
+      <option value="{{ k }}" {{ 'selected' if sort == k }}>Sort: {{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-primary">Apply</button>
+  </form>
+</div>
 
-    <!-- Filter, Search & Sort Bar -->
-    <div class="card-custom p-3 mb-4">
-        <form method="GET" action="{{ url_for('market.index') }}" class="row g-2 align-items-center">
-            <div class="col-md-4">
-                <div class="input-group">
-                    <span class="input-group-text bg-dark border-secondary text-secondary"><i class="bi bi-search"></i></span>
-                    <input type="text" name="search" class="form-control" placeholder="Search Symbol (RELIANCE, TCS) or Company..." value="{{ search }}">
-                </div>
-            </div>
-            <div class="col-md-3">
-                <select name="sector" class="form-select" onchange="this.form.submit()">
-                    <option value="ALL" {% if selected_sector == 'ALL' %}selected{% endif %}>All Sectors</option>
-                    {% for sec in sectors %}
-                    <option value="{{ sec }}" {% if selected_sector == sec %}selected{% endif %}>{{ sec }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-3">
-                <select name="sort" class="form-select" onchange="this.form.submit()">
-                    <option value="symbol_asc" {% if sort_by == 'symbol_asc' %}selected{% endif %}>Sort by: Symbol (A-Z)</option>
-                    <option value="price_desc" {% if sort_by == 'price_desc' %}selected{% endif %}>Sort by: Price (High to Low)</option>
-                    <option value="price_asc" {% if sort_by == 'price_asc' %}selected{% endif %}>Sort by: Price (Low to High)</option>
-                    <option value="change_desc" {% if sort_by == 'change_desc' %}selected{% endif %}>Sort by: Top Gainers</option>
-                </select>
-            </div>
-            <div class="col-md-2 d-flex gap-2">
-                <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-filter me-1"></i> Filter</button>
-                {% if search or (selected_sector and selected_sector != 'ALL') or sort_by %}
-                <a href="{{ url_for('market.index') }}" class="btn btn-outline-secondary">Reset</a>
-                {% endif %}
-            </div>
-        </form>
-    </div>
+<div class="row g-3 mb-3">
+  <div class="col-md-3 col-6"><div class="stat"><div class="lbl">{{ overview.index.name }}</div><div class="val num" data-index-value>{{ overview.index.value|num }}</div>
+    <div class="sub num {{ overview.index.change|tone }}" data-index-chg>{{ overview.index.change|signed(2, False) }} ({{ overview.index.change_percent|pct }})</div></div></div>
+  <div class="col-md-3 col-6"><div class="stat"><div class="lbl">Advances / Declines</div><div class="val"><span class="up">{{ overview.advances }}</span> <span class="muted fs-15">/</span> <span class="down">{{ overview.declines }}</span></div><div class="sub">{{ overview.unchanged }} unchanged</div></div></div>
+  <div class="col-md-3 col-6"><div class="stat"><div class="lbl">Total volume</div><div class="val num">{{ overview.total_volume|compact }}</div><div class="sub">shares traded today</div></div></div>
+  <div class="col-md-3 col-6"><div class="stat"><div class="lbl">Best sector</div>
+    {% set best = sector_perf[0] if sector_perf else None %}
+    <div class="val fs-18">{{ best.sector_name if best else '—' }}</div><div class="sub num {{ (best.avg_change_percent if best else 0)|tone }}">{{ (best.avg_change_percent if best else 0)|pct }} avg</div></div></div>
+</div>
 
-    <!-- Stock Market Table -->
-    <div class="card-custom p-0 overflow-hidden">
-        <div class="p-3 border-bottom border-secondary d-flex justify-content-between align-items-center">
-            <h6 class="fw-bold text-white mb-0">Listed Equities ({{ stocks|length }} Stocks)</h6>
-            <small class="text-secondary">Select symbol to view historical price line chart</small>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-custom mb-0">
-                <thead>
-                    <tr>
-                        <th style="width: 50px;">Watch</th>
-                        <th>Symbol & Company</th>
-                        <th>Sector</th>
-                        <th>Current Price</th>
-                        <th>Day Change</th>
-                        <th>52W Range</th>
-                        <th>Volume</th>
-                        <th class="text-end" style="min-width: 140px;">Order Execution</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for stock in stocks %}
-                    <tr>
-                        <td class="text-center">
-                            {% if session.get('user_id') %}
-                            <button class="btn btn-link p-0 text-decoration-none btn-watchlist-toggle"
-                                    data-stock-id="{{ stock.stock_id }}"
-                                    title="{% if stock.stock_id in watchlist_stock_ids %}Remove from Watchlist{% else %}Add to Watchlist{% endif %}">
-                                <i class="bi {% if stock.stock_id in watchlist_stock_ids %}bi-star-fill text-warning{% else %}bi-star text-secondary{% endif %} fs-5"></i>
-                            </button>
-                            {% else %}
-                            <a href="{{ url_for('auth.login') }}" class="text-secondary"><i class="bi bi-star"></i></a>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <a href="{{ url_for('market.detail', stock_id=stock.stock_id) }}" class="text-white fw-bold text-decoration-none d-block">
-                                {{ stock.symbol }}
-                            </a>
-                            <small class="text-secondary">{{ stock.company_name }}</small>
-                        </td>
-                        <td><span class="badge bg-secondary bg-opacity-25 text-info border border-secondary">{{ stock.sector }}</span></td>
-                        <td>
-                            <span class="fs-6 fw-bold text-white">₹{{ "{:,.2f}".format(stock.current_price) }}</span>
-                        </td>
-                        <td>
-                            <span class="{% if stock.day_change >= 0 %}profit-badge{% else %}loss-badge{% endif %}">
-                                {% if stock.day_change >= 0 %}+{% endif %}₹{{ "{:,.2f}".format(stock.day_change) }}
-                                ({{ stock.day_change_percent }}%)
-                            </span>
-                        </td>
-                        <td>
-                            <small class="text-secondary d-block">L: ₹{{ "{:,.2f}".format(stock.low_52w) }}</small>
-                            <small class="text-secondary d-block">H: ₹{{ "{:,.2f}".format(stock.high_52w) }}</small>
-                        </td>
-                        <td>{{ "{:,}".format(stock.volume) }}</td>
-                        <td class="text-end">
-                            {% if session.get('user_id') %}
-                            <button class="btn btn-sm btn-success px-3 me-1"
-                                    data-bs-toggle="modal" data-bs-target="#tradeModal"
-                                    data-stock-id="{{ stock.stock_id }}" data-symbol="{{ stock.symbol }}" data-name="{{ stock.company_name }}"
-                                    data-price="{{ stock.current_price }}" data-action="buy">
-                                Buy
-                            </button>
-                            <button class="btn btn-sm btn-outline-danger px-2"
-                                    data-bs-toggle="modal" data-bs-target="#tradeModal"
-                                    data-stock-id="{{ stock.stock_id }}" data-symbol="{{ stock.symbol }}" data-name="{{ stock.company_name }}"
-                                    data-price="{{ stock.current_price }}" data-action="sell">
-                                Sell
-                            </button>
-                            {% else %}
-                            <a href="{{ url_for('auth.login') }}" class="btn btn-sm btn-outline-primary">Login to Trade</a>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+<div class="sector-chips mb-3">
+  <a href="{{ url_for('market.index', q=search or None, sort=sort) }}" class="{{ 'active' if not selected_sector }}">All sectors</a>
+  {% for sec in sectors %}
+  <a href="{{ url_for('market.index', sector=sec.sector_name, q=search or None, sort=sort) }}" class="{{ 'active' if selected_sector == sec.sector_name }}">{{ sec.sector_name }}</a>
+  {% endfor %}
+</div>
+
+<div class="card-x">
+  {% if stocks %}
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th style="width: 34px"></th><th>Instrument</th><th>Sector</th><th class="r">LTP (₹)</th><th class="r">Change</th><th class="r">Day range</th><th class="r">52W range</th><th class="r">Volume</th><th class="r">Mkt cap (₹ Cr)</th><th></th></tr></thead>
+    <tbody>
+      {% for s in stocks %}
+      <tr>
+        <td><button class="btn btn-ghost btn-sm p-1" data-watch-toggle="{{ s.stock_id }}" title="Watchlist"><i class="bi {{ 'bi-star-fill text-warn' if s.stock_id in watch_ids else 'bi-star' }}"></i></button></td>
+        <td>{{ sym(s) }}</td>
+        <td><span class="chip">{{ s.sector }}</span></td>
+        <td class="r">{{ ltp(s) }}</td>
+        <td class="r">{{ change(s) }}</td>
+        <td class="r num fs-12"><span class="muted" data-low="{{ s.stock_id }}">{{ s.day_low|num }}</span> – <span data-high="{{ s.stock_id }}">{{ s.day_high|num }}</span></td>
+        <td class="r" style="min-width: 120px">
+          {% set span = (s.high_52w - s.low_52w) or 1 %}
+          <div class="range-bar"><span class="pin" style="left: {{ [[(s.current_price - s.low_52w) * 100 / span, 0]|max, 100]|min }}%"></span></div>
+          <div class="d-flex justify-content-between fs-11 muted mt-1 num"><span>{{ s.low_52w|num(0) }}</span><span>{{ s.high_52w|num(0) }}</span></div>
+        </td>
+        <td class="r num">{{ s.volume|compact }}</td>
+        <td class="r num">{{ s.market_cap_cr|num(0) }}</td>
+        <td><div class="row-actions">{{ order_buttons(s) }}</div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty('search', 'No stocks match your filters', 'Try a different search or sector.', url_for('market.index'), 'Clear filters') }}{% endif %}
+  <div class="ft">Data source: <code>vw_market_quotes</code> — change %, market cap are derived columns computed by the view (not stored), keeping <code>Stocks</code> in 3NF.</div>
 </div>
 {% endblock %}

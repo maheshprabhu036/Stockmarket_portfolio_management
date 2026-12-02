@@ -1,130 +1,43 @@
-{% extends "base.html" %}
-
-{% block title %}Transaction History - StockPulse{% endblock %}
-{% block page_title %}Transaction History{% endblock %}
-
+{% extends "_investor.html" %}
+{% from "_macros.html" import empty, side %}
+{% block title %}Trade book{% endblock %}
 {% block content %}
-<div class="container-fluid p-0">
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-        <div>
-            <h3 class="fw-bold text-white mb-1"><i class="bi bi-clock-history text-primary me-2"></i>Order Audit Trail</h3>
-            <p class="text-secondary small mb-0">Immutable record of all BUY and SELL transactions executed on your account</p>
-        </div>
-        <div class="d-flex gap-2">
-            <a href="{{ url_for('reports.export_csv', type='all_transactions') }}" class="btn btn-outline-success btn-sm">
-                <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
-            </a>
-            <a href="{{ url_for('reports.printable', type='all_transactions') }}" target="_blank" class="btn btn-outline-light btn-sm">
-                <i class="bi bi-printer me-1"></i> Print Statement
-            </a>
-        </div>
-    </div>
-
-    <!-- Filter Form -->
-    <div class="card-custom p-3 mb-4">
-        <form method="GET" action="{{ url_for('transactions.index') }}" class="row g-2 align-items-end">
-            <div class="col-md-2">
-                <label class="form-label text-secondary small mb-1">Transaction ID</label>
-                <input type="number" name="transaction_id" class="form-control" placeholder="e.g. 101" value="{{ transaction_id or '' }}">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label text-secondary small mb-1">Filter by Stock</label>
-                <select name="stock_id" class="form-select">
-                    <option value="">All Stocks</option>
-                    {% for s in stocks %}
-                    <option value="{{ s.stock_id }}" {% if selected_stock_id == s.stock_id %}selected{% endif %}>
-                        {{ s.symbol }} — {{ s.company_name }}
-                    </option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label text-secondary small mb-1">Transaction Type</label>
-                <select name="type" class="form-select">
-                    <option value="ALL" {% if selected_type == 'ALL' %}selected{% endif %}>All Types</option>
-                    <option value="BUY" {% if selected_type == 'BUY' %}selected{% endif %}>BUY Orders Only</option>
-                    <option value="SELL" {% if selected_type == 'SELL' %}selected{% endif %}>SELL Orders Only</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label text-secondary small mb-1">Start Date</label>
-                <input type="date" name="start_date" class="form-control" value="{{ start_date or '' }}">
-            </div>
-            <div class="col-md-2">
-                <label class="form-label text-secondary small mb-1">End Date</label>
-                <input type="date" name="end_date" class="form-control" value="{{ end_date or '' }}">
-            </div>
-            <div class="col-md-1 d-flex gap-1">
-                <button type="submit" class="btn btn-primary flex-grow-1" title="Apply Filter"><i class="bi bi-filter"></i></button>
-                {% if transaction_id or selected_stock_id or (selected_type and selected_type != 'ALL') or start_date or end_date %}
-                <a href="{{ url_for('transactions.index') }}" class="btn btn-outline-secondary" title="Clear Filters"><i class="bi bi-x-lg"></i></a>
-                {% endif %}
-            </div>
-        </form>
-    </div>
-
-    <!-- Transactions Table -->
-    <div class="card-custom p-0 overflow-hidden">
-        <div class="p-3 border-bottom border-secondary d-flex justify-content-between align-items-center">
-            <h5 class="fw-bold text-white mb-0">Executed Trades ({{ transactions|length }} Records)</h5>
-            <small class="text-secondary">Sorted chronologically descending</small>
-        </div>
-
-        {% if transactions %}
-        <div class="table-responsive">
-            <table class="table table-custom mb-0">
-                <thead>
-                    <tr>
-                        <th>Tx ID</th>
-                        <th>Date & Time</th>
-                        <th>Stock / Company</th>
-                        <th>Type</th>
-                        <th>Quantity</th>
-                        <th>Executed Price</th>
-                        <th>Total Amount</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for tx in transactions %}
-                    <tr>
-                        <td class="text-secondary">#{{ tx.transaction_id }}</td>
-                        <td>
-                            <strong class="text-white d-block">{{ tx.transaction_date }}</strong>
-                            <small class="text-secondary">{{ tx.transaction_time }}</small>
-                        </td>
-                        <td>
-                            <a href="{{ url_for('market.detail', stock_id=tx.stock_id) }}" class="text-white fw-bold text-decoration-none d-block">
-                                {{ tx.symbol }}
-                            </a>
-                            <small class="text-secondary">{{ tx.company_name }}</small>
-                        </td>
-                        <td>
-                            <span class="badge {% if tx.transaction_type == 'BUY' %}bg-success{% else %}bg-danger{% endif %} px-3 py-1">
-                                {{ tx.transaction_type }}
-                            </span>
-                        </td>
-                        <td class="fw-semibold">{{ tx.quantity }}</td>
-                        <td>₹{{ "{:,.2f}".format(tx.price) }}</td>
-                        <td class="fw-bold text-white">₹{{ "{:,.2f}".format(tx.total_amount) }}</td>
-                        <td>
-                            <span class="badge bg-secondary bg-opacity-25 text-success border border-success">
-                                <i class="bi bi-check2-circle me-1"></i> {{ tx.transaction_status }}
-                            </span>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="text-center py-5 text-secondary">
-            <i class="bi bi-receipt fs-1 d-block mb-3 text-muted"></i>
-            <h5>No transactions match your criteria</h5>
-            <p class="small text-secondary mb-3">Adjust the filters above or execute a new trade.</p>
-            <a href="{{ url_for('trade.index') }}" class="btn btn-primary">Go to Trade Terminal</a>
-        </div>
-        {% endif %}
-    </div>
+<div class="page-head">
+  <div><h1>Trade book</h1><p>Immutable ledger — triggers block every UPDATE/DELETE on <code>Transactions</code>.</p></div>
+  <a class="btn btn-soft" href="{{ url_for('reports.export_csv', type='all_transactions') }}"><i class="bi bi-download"></i> Export CSV</a>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-3 col-6"><div class="stat"><div class="lbl">Trades</div><div class="val">{{ stats.trades }}</div></div></div>
+  <div class="col-md-3 col-6"><div class="stat"><div class="lbl">Bought</div><div class="val num">{{ stats.bought|inr }}</div></div></div>
+  <div class="col-md-3 col-6"><div class="stat"><div class="lbl">Sold</div><div class="val num">{{ stats.sold|inr }}</div></div></div>
+  <div class="col-md-3 col-6"><div class="stat"><div class="lbl">Realised P&amp;L</div><div class="val num {{ stats.realized|tone }}">{{ stats.realized|signed }}</div></div></div>
+</div>
+<div class="card-x mb-3"><div class="bd">
+  <form class="row g-2 align-items-end" method="get">
+    <div class="col-md-2"><label class="form-label">Trade ID</label><input class="form-control form-control-sm" type="number" name="transaction_id" value="{{ filters.transaction_id or '' }}" placeholder="#"></div>
+    <div class="col-md-3"><label class="form-label">Stock</label>
+      <select class="form-select form-select-sm" name="stock_id"><option value="">All stocks</option>
+        {% for s in stocks %}<option value="{{ s.stock_id }}" {{ 'selected' if filters.stock_id == s.stock_id }}>{{ s.symbol }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">Side</label>
+      <select class="form-select form-select-sm" name="type">{% for t in ('ALL', 'BUY', 'SELL') %}<option {{ 'selected' if filters.type == t }}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">From</label><input class="form-control form-control-sm" type="date" name="start_date" value="{{ filters.start_date or '' }}"></div>
+    <div class="col-md-2"><label class="form-label">To</label><input class="form-control form-control-sm" type="date" name="end_date" value="{{ filters.end_date or '' }}"></div>
+    <div class="col-md-1 d-flex gap-1"><button class="btn btn-primary btn-sm w-100">Go</button></div>
+  </form>
+</div></div>
+<div class="card-x">
+  {% if transactions %}
+  <div class="tbl-wrap"><table class="tbl compact">
+    <thead><tr><th>Trade #</th><th>Date</th><th>Instrument</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Gross</th><th class="r">Charges</th><th class="r">Net amount</th><th class="r">Realised P&amp;L</th><th>Order</th></tr></thead>
+    <tbody>{% for t in transactions %}
+      <tr><td class="mono fs-12 muted">#{{ t.transaction_id }}</td>
+        <td class="fs-12">{{ t.transaction_date|dt('%d %b %Y') }} <span class="muted">{{ t.transaction_time }}</span></td>
+        <td>{{ side(t.transaction_type) }} <a class="fw-600 ms-1" href="{{ url_for('market.detail', stock_id=t.stock_id) }}">{{ t.symbol }}</a></td>
+        <td class="r num">{{ t.quantity }}</td><td class="r num">{{ t.price|num }}</td><td class="r num">{{ t.total_amount|num }}</td>
+        <td class="r num muted">{{ t.charges|num }}</td><td class="r num fw-600">{{ t.net_amount|num }}</td>
+        <td class="r num {{ (t.realized_pnl or 0)|tone }}">{{ (t.realized_pnl|signed(2, False)) if t.realized_pnl is not none else '—' }}</td>
+        <td class="fs-12 muted">{{ '#' ~ t.order_id if t.order_id else '—' }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}{{ empty('clock-history', 'No trades match these filters') }}{% endif %}
 </div>
 {% endblock %}

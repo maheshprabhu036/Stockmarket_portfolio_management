@@ -1,104 +1,67 @@
-# Database Normalization Process & Proof
-## Stock Market Portfolio Management System
+# Normalization (1NF → 3NF / BCNF)
 
-Database normalization is a systematic approach of decomposing tables to eliminate data redundancy and undesirable anomalies (Insertion, Update, and Deletion anomalies) while preserving data integrity and functional dependencies.
+## Starting point: one unnormalised trading log
 
----
+Imagine the platform stored everything in a single wide table:
 
-### 1. Initial Unnormalized Form (UNF)
+| user_email | user_name | phone | cash | role | symbol | company | sector | sector_desc | price | prev_close | day_change | qty | side | holdings (list) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 
-In an unnormalized stock system, a single table might record everything together:
+Problems: `holdings` is a repeating group; changing a company name or sector description must touch every trade row (**update anomaly**); a new stock cannot exist until someone trades it (**insertion anomaly**); deleting a user's last trade loses the user (**deletion anomaly**); `day_change` can disagree with `price − prev_close`.
 
-$$\text{UNF\_Investment}(\underline{\text{user\_id}}, \text{user\_name}, \text{user\_email}, \text{phone}, \{\text{stock\_symbol}, \text{company\_name}, \text{sector}, \text{buy\_price}, \text{quantity}, \text{trade\_date}\})$$
+## 1NF — atomic values, no repeating groups
 
-#### Anomalies in UNF:
-- **Repeating Groups**: A user has multiple stock holdings in a multi-valued set.
-- **Redundancy**: Repeating user profile and company info with every transaction.
-- **Update Anomaly**: If a company changes its sector, every transaction row must be updated.
-- **Deletion Anomaly**: If a user sells all shares of a stock, historical company records might be inadvertently wiped out.
+* Every column holds one value. Holdings become rows in `Portfolio`, watchlist items rows in `Watchlist`, role assignments rows in `User_Roles`.
+* Every table has a primary key (surrogate `*_id` with `AUTO_INCREMENT` / `AUTOINCREMENT`).
 
----
+## 2NF — no partial dependency on a composite key
 
-### 2. First Normal Form (1NF)
+The junction tables are the only places with natural composite keys:
 
-**Rule for 1NF**:
-1. All attributes must be atomic (indivisible single values).
-2. No repeating groups or arrays.
-3. A unique primary key must identify each tuple.
+| Table | Natural key | Non-key attributes | Depends on the whole key? |
+|---|---|---|---|
+| `Portfolio` | (user_id, stock_id) | total_quantity, average_buy_price | Yes — a holding is per user *and* stock |
+| `Watchlist` | (user_id, stock_id) | added_at | Yes |
+| `User_Roles` | (user_id, role_id) | assigned_by, assigned_at | Yes |
+| `Stock_Price_History` | (stock_id, trade_date) | OHLC, volume | Yes |
 
-**Transformation**:
-- Flatten the repeating group into individual rows.
-- Define a composite primary key: $(\text{user\_id}, \text{stock\_symbol}, \text{trade\_date})$.
+`company_name` is **not** in `Portfolio` (it depends on `stock_id` alone), so there is no partial dependency. Natural keys are enforced with `UNIQUE` constraints next to the surrogate PK.
 
-$$\text{Table 1NF}(\underline{\text{user\_id}}, \underline{\text{stock\_symbol}}, \underline{\text{trade\_date}}, \text{user\_name}, \text{user\_email}, \text{phone}, \text{company\_name}, \text{sector}, \text{quantity}, \text{buy\_price})$$
+## 3NF — no transitive dependency
 
-#### Remaining Problems in 1NF:
-Partial Functional Dependencies exist because attributes depend on only a *part* of the composite primary key.
+| Removed dependency | Fix |
+|---|---|
+| `stock_id → sector_name → sector description` | New `Sectors` table; `Stocks.sector_id` is a foreign key |
+| `stock_id → (current_price, previous_close) → day_change, day_change_percent` | Not stored. Computed in `vw_market_quotes` |
+| `stock_id → (current_price, shares_outstanding) → market_cap` | Not stored. Computed in `vw_market_quotes` |
+| `(user, holdings, prices) → portfolio value, P&L, net worth` | Not stored. Computed in `vw_portfolio_summary`, `vw_user_performance` |
+| `ledger rows → running balance` | Not stored. `SUM() OVER (...)` in `vw_fund_statement` |
+| `user_id → role_name` | `User_Roles` ⋈ `Roles` instead of a role string on `Users` |
 
----
+### Functional dependencies (key relations)
 
-### 3. Second Normal Form (2NF)
+```
+Users:              user_id → name, email, phone, password_hash, cash_balance, account_status, ...
+                    email → user_id                       (candidate key, UNIQUE)
+Sectors:            sector_id → sector_name;  sector_name → sector_id
+Stocks:             stock_id → symbol, company_name, sector_id, current_price, previous_close, ...
+                    symbol → stock_id                     (candidate key, UNIQUE)
+Orders:             order_id → user_id, stock_id, side, type, quantity, limit_price, status, ...
+Transactions:       transaction_id → order_id, user_id, stock_id, quantity, price, charges, ...
+                    order_id → transaction_id             (UNIQUE: 1:1 with executed orders)
+Portfolio:          (user_id, stock_id) → total_quantity, average_buy_price
+Fund_Transactions:  fund_txn_id → user_id, txn_type, direction, amount, reference_id, created_at
+```
 
-**Rule for 2NF**:
-1. The relation must be in 1NF.
-2. Every non-prime attribute must be **fully functionally dependent** on the whole primary key (No Partial Dependencies).
+Every determinant is a candidate key, so the core relations are in **BCNF**. The SQL lab includes a live functional-dependency test (`symbol → company_name`, expect zero rows).
 
-**Analysis of Functional Dependencies (FDs)**:
-- $FD_1: \text{user\_id} \rightarrow \text{user\_name}, \text{user\_email}, \text{phone}, \text{cash\_balance}$ (Depends only on $\text{user\_id}$)
-- $FD_2: \text{stock\_id} \rightarrow \text{symbol}, \text{company\_name}, \text{sector}, \text{current\_price}$ (Depends only on $\text{stock\_id}$)
-- $FD_3: (\text{user\_id}, \text{stock\_id}) \rightarrow \text{total\_quantity}, \text{average\_buy\_price}$ (Fully depends on composite key)
-- $FD_4: \text{transaction\_id} \rightarrow \text{user\_id}, \text{stock\_id}, \text{transaction\_type}, \text{quantity}, \text{price}, \text{transaction\_date}$
+## Deliberate, justified redundancy
 
-**Decomposition into 2NF**:
-1. **Users** Table: Non-prime attributes depend only on `user_id`.
-2. **Stocks** Table: Non-prime attributes depend only on `stock_id`.
-3. **Portfolio** Table: Non-prime attributes depend fully on `(user_id, stock_id)`.
-4. **Transactions** Table: Non-prime attributes depend fully on `transaction_id`.
+| Column | Why it is stored |
+|---|---|
+| `Transactions.realized_pnl` | Historical snapshot: the cost basis changes after later buys, so it cannot be recomputed later. |
+| `Transactions.total_amount`, `charges`, `net_amount` | Contract-note values at execution time; brokerage rules may change. |
+| `Users.cash_balance` | Fast reads for every order; kept honest by the ledger. `vw_cash_reconciliation` proves `cash_balance = SUM(ledger)` for every account. |
+| `Stocks.high_52w / low_52w` | Maintained by trigger; derivable from history but needed on every quote. |
 
----
-
-### 4. Third Normal Form (3NF)
-
-**Rule for 3NF**:
-1. The relation must be in 2NF.
-2. No non-prime attribute should be **transitively dependent** on the primary key ($X \rightarrow Y$ and $Y \rightarrow Z \implies X \rightarrow Z$).
-
-**Verification of All System Tables**:
-
-1. **Users**:
-   - Primary Key: `user_id`
-   - Dependencies: $\text{user\_id} \rightarrow \text{name}, \text{email}, \text{phone}, \text{password\_hash}, \text{cash\_balance}, \text{account\_status}$
-   - No transitive dependencies between non-key attributes. $\implies \mathbf{3NF\text{ Satisfied}}$.
-
-2. **Stocks**:
-   - Primary Key: `stock_id`
-   - Dependencies: $\text{stock\_id} \rightarrow \text{symbol}, \text{company\_name}, \text{sector}, \text{current\_price}, \text{volume}$
-   - Each company belongs to a sector, but sector does not determine company name or price. $\implies \mathbf{3NF\text{ Satisfied}}$.
-
-3. **Transactions**:
-   - Primary Key: `transaction_id`
-   - Foreign Keys: `user_id`, `stock_id`
-   - Non-key attributes: `transaction_type`, `quantity`, `price`, `total_amount`, `transaction_date`, `transaction_time`
-   - Derived attributes like total amount are stored explicitly for immutable historical pricing compliance without transitive functional dependency on other entities. $\implies \mathbf{3NF\text{ Satisfied}}$.
-
-4. **Portfolio**:
-   - Primary Key: `portfolio_id`
-   - Candidate Key: `(user_id, stock_id)`
-   - Non-key attributes: `total_quantity`, `average_buy_price`, `updated_at`
-   - All non-key attributes directly depend on the candidate key. $\implies \mathbf{3NF\text{ Satisfied}}$.
-
-5. **Watchlist**:
-   - Primary Key: `watchlist_id`
-   - Candidate Key: `(user_id, stock_id)`
-   - Non-key attribute: `added_at` $\implies \mathbf{3NF\text{ Satisfied}}$.
-
----
-
-### 5. Summary of Normalization Benefits
-
-| Normal Form | Problem Eliminated | Achieved In Our Schema |
-|-------------|--------------------|------------------------|
-| **1NF** | Multi-valued repeating groups, irregular structures | Atomic attributes for every column |
-| **2NF** | Partial dependencies on composite keys | Separate entities for Users, Stocks, Transactions, Portfolio |
-| **3NF** | Transitive dependencies between non-key fields | No non-key attributes determining other non-key attributes |
-| **BCNF** | Every determinant is a candidate key | Primary keys & Unique constraints are sole determinants |
+Each redundancy is protected by a constraint, trigger or reconciliation view, so it cannot silently drift.

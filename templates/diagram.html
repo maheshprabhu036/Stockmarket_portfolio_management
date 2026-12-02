@@ -1,0 +1,97 @@
+{% extends layout_template %}
+{% block title %}Interactive ER Diagram{% endblock %}
+{% block heading %}Diagram · Interactive Entity-Relationship Model{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs">Architecture · 9-Table Normalized Model (3 per Team Member)</div>
+    <h1>Interactive ER Diagram</h1>
+    <p>Click any entity, relationship diamond, or member filter to trace foreign keys, cardinalities, constraints, and live row counts.</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if is_admin %}
+    <a class="btn btn-soft btn-sm" href="{{ url_for('dbms.overview') }}"><i class="bi bi-table"></i> Data model</a>
+    <a class="btn btn-soft btn-sm" href="{{ url_for('dbms.sql_lab') }}"><i class="bi bi-terminal"></i> Query console</a>
+    {% endif %}
+    <button class="btn btn-soft btn-sm" id="erDownloadBtn"><i class="bi bi-download"></i> Export SVG</button>
+    <button class="btn btn-primary btn-sm" id="erFullscreenBtn"><i class="bi bi-arrows-fullscreen"></i> Fullscreen</button>
+  </div>
+</div>
+
+<div class="card-x mb-3" id="erInteractiveCard">
+  <div class="hd flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <div class="seg" id="erMode">
+        <button class="active" data-mode="chen">Chen ER</button>
+        <button data-mode="keys">Schema (Keys)</button>
+        <button data-mode="full">Schema (All)</button>
+      </div>
+      <div class="seg" id="erMemberFilter">
+        <button class="active" data-member="all">All (9)</button>
+        <button data-member="1">Member 1</button>
+        <button data-member="2">Member 2</button>
+        <button data-member="3">Member 3</button>
+      </div>
+      <button class="btn btn-soft btn-sm active" id="erToggleAttrs" type="button" title="Show or hide attribute ovals"><i class="bi bi-ui-radios-grid"></i> Attributes</button>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="fs-11 muted d-none d-md-inline" id="erZoomLabel">100%</span>
+      <div class="seg">
+        <button type="button" data-zoom="-1" title="Zoom out"><i class="bi bi-zoom-out"></i></button>
+        <button type="button" data-zoom="0" title="Reset view">Fit</button>
+        <button type="button" data-zoom="1" title="Zoom in"><i class="bi bi-zoom-in"></i></button>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="erClearSelection" type="button" hidden><i class="bi bi-x-circle"></i> Clear</button>
+    </div>
+  </div>
+
+  <div class="bd p-0">
+    <div class="er-workspace">
+      <div class="er-stage" id="erWrap">
+        <div id="erCanvas" class="er-canvas">
+          <div class="muted p-4">Rendering interactive diagram…</div>
+        </div>
+        <div class="er-hint">Drag to pan · Scroll to zoom · Click any Entity or Relationship</div>
+      </div>
+
+      <aside class="er-inspector" id="erInspector">
+        <div class="er-insp-head">
+          <span class="fw-600 fs-13"><i class="bi bi-cursor"></i> Model Inspector</span>
+          <span class="chip">{{ stats.tables }} tables · {{ stats.foreign_keys }} FKs</span>
+        </div>
+        <div class="er-insp-body" id="erInspectorBody">
+          <p class="fs-12 muted mb-3">Select any table or relationship diamond in the diagram, or jump directly to one below:</p>
+          {% for m, mtitle, cls in (
+            (1, 'Member 1 · Identity, Security & Cash', 'accent'),
+            (2, 'Member 2 · Market, History & Alerts', 'up'),
+            (3, 'Member 3 · Trading Engine & Portfolio', 'warn')
+          ) %}
+          <div class="mb-3">
+            <div class="fs-11 fw-600 muted mb-1">{{ mtitle }}</div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for name, t in table_details.items() if t.member == m %}
+              <button type="button" class="btn btn-soft btn-sm py-1 px-2 fs-12" data-pick-entity="{{ name }}">
+                {{ name }} <span class="muted fs-11">({{ t.rows|num(0) }})</span>
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+          {% endfor %}
+          <div class="pt-2 border-top fs-12 muted" style="border-color: var(--border) !important">
+            <div><b>Total rows:</b> {{ stats.rows|num(0) }} · <b>Views:</b> {{ stats.views }} · <b>Triggers:</b> {{ stats.triggers }}</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<script id="erData" type="application/json">{{ {'keys': er_keys, 'full': er_full}|tojson }}</script>
+<script id="chenData" type="application/json">{{ chen_er|tojson }}</script>
+<script id="diagramTablesData" type="application/json">{{ table_details|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script src="{{ url_for('static', filename='js/dbms.js') }}"></script>
+<script>DBMS.initInteractiveDiagram();</script>
+{% endblock %}

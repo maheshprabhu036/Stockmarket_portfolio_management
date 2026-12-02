@@ -1,79 +1,43 @@
-{% extends "base.html" %}
-
-{% block title %}Create Account - StockPulse{% endblock %}
-{% block page_title %}Investor Registration{% endblock %}
-
-{% block content %}
-<div class="row justify-content-center py-4">
-    <div class="col-md-7 col-lg-6">
-        <div class="card-custom p-4 p-md-5">
-            <div class="text-center mb-4">
-                <div class="stat-icon bg-success bg-opacity-25 text-success mx-auto mb-3" style="width: 50px; height: 50px; font-size: 1.5rem;">
-                    <i class="bi bi-person-plus"></i>
-                </div>
-                <h4 class="fw-bold text-white mb-1">Create Investor Account</h4>
-                <p class="text-secondary small">Instant registration with ₹1,00,000 simulated paper trading cash</p>
-            </div>
-
-            <form method="POST" action="{{ url_for('auth.register') }}">
-                <div class="mb-3">
-                    <label for="name" class="form-label text-secondary small">Full Name</label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-dark border-secondary text-secondary"><i class="bi bi-person"></i></span>
-                        <input type="text" class="form-control" id="name" name="name" value="{{ name or '' }}" placeholder="e.g. Ramesh Kumar" required autofocus>
-                    </div>
-                </div>
-
-                <div class="row g-2 mb-3">
-                    <div class="col-md-6">
-                        <label for="email" class="form-label text-secondary small">Email Address</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-dark border-secondary text-secondary"><i class="bi bi-envelope"></i></span>
-                            <input type="email" class="form-control" id="email" name="email" value="{{ email or '' }}" placeholder="name@example.com" required>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <label for="phone" class="form-label text-secondary small">Phone Number</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-dark border-secondary text-secondary"><i class="bi bi-telephone"></i></span>
-                            <input type="tel" class="form-control" id="phone" name="phone" value="{{ phone or '' }}" placeholder="9876543210" required>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="row g-2 mb-4">
-                    <div class="col-md-6">
-                        <label for="password" class="form-label text-secondary small">Password</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-dark border-secondary text-secondary"><i class="bi bi-lock"></i></span>
-                            <input type="password" class="form-control" id="password" name="password" placeholder="At least 6 characters" required>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <label for="confirm_password" class="form-label text-secondary small">Confirm Password</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-dark border-secondary text-secondary"><i class="bi bi-shield-check"></i></span>
-                            <input type="password" class="form-control" id="confirm_password" name="confirm_password" placeholder="Re-enter password" required>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="p-3 bg-dark rounded border border-secondary mb-4 small text-secondary">
-                    <i class="bi bi-info-circle text-info me-2"></i>
-                    Upon registration, your account will automatically be assigned the <strong>USER</strong> role and credited with <strong>₹1,00,000</strong> simulated paper trading balance.
-                </div>
-
-                <div class="d-grid mb-3">
-                    <button type="submit" class="btn btn-primary py-2 fw-semibold">
-                        <i class="bi bi-check-circle me-1"></i> Register Account
-                    </button>
-                </div>
-            </form>
-
-            <div class="text-center text-secondary small">
-                Already registered? <a href="{{ url_for('auth.login') }}" class="text-primary fw-semibold text-decoration-none">Sign in here</a>
-            </div>
-        </div>
-    </div>
-</div>
+{% extends "_auth.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Open account{% endblock %}
+{% block art %}
+<h1>Open your account<br>in 30 seconds.</h1>
+<p class="lead-x">Get ₹1,00,000 of virtual money, live-moving prices, limit orders, price alerts and full P&amp;L reports.</p>
+<ul class="feature-ul">
+  <li><i class="bi bi-check2-circle"></i>Passwords hashed with scrypt (salted, memory-hard)</li>
+  <li><i class="bi bi-check2-circle"></i>Role assigned automatically by a database trigger</li>
+  <li><i class="bi bi-check2-circle"></i>Welcome funds recorded in an immutable ledger</li>
+</ul>
+{% endblock %}
+{% block form %}
+<h2>Create your account</h2>
+<p class="muted mb-4">Paper trading · no real money involved</p>
+<form method="post" action="{{ url_for('auth.register') }}">
+  {{ csrf() }}
+  <div class="mb-3"><label class="form-label">Full name</label><input class="form-control" name="name" value="{{ form.name or '' }}" maxlength="100" required autofocus></div>
+  <div class="row g-2 mb-3">
+    <div class="col-7"><label class="form-label">Email</label><input class="form-control" name="email" type="email" value="{{ form.email or '' }}" maxlength="120" autocomplete="email" required></div>
+    <div class="col-5"><label class="form-label">Mobile</label><input class="form-control" name="phone" value="{{ form.phone or '' }}" pattern="\+?[0-9 ]{10,16}" placeholder="98765 43210" required></div>
+  </div>
+  <div class="mb-2"><label class="form-label">Password</label>
+    <input class="form-control" name="password" id="pw" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+    <div class="progress-x mt-2"><span id="pwBar" style="width: 0"></span></div>
+    <div class="form-text" id="pwHint">At least 8 characters with letters and numbers.</div></div>
+  <div class="mb-3"><label class="form-label">Confirm password</label><input class="form-control" name="confirm_password" type="password" autocomplete="new-password" required></div>
+  <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="terms" id="terms" required>
+    <label class="form-check-label fs-12 muted" for="terms">I understand this is a simulated trading platform for education.</label></div>
+  <button class="btn btn-primary btn-lg w-100">Create account &amp; get ₹1,00,000</button>
+</form>
+<p class="text-center mt-3 muted">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+<script>
+  document.getElementById('pw').addEventListener('input', (e) => {
+    const v = e.target.value; let s = 0;
+    if (v.length >= 8) s++; if (/[A-Za-z]/.test(v) && /\d/.test(v)) s++; if (/[^A-Za-z0-9]/.test(v)) s++; if (v.length >= 12) s++;
+    const bar = document.getElementById('pwBar');
+    bar.style.width = (s * 25) + '%';
+    bar.style.background = ['var(--down)', 'var(--down)', 'var(--warn)', 'var(--up)', 'var(--up)'][s];
+    document.getElementById('pwHint').textContent = ['Too short', 'Weak', 'Fair', 'Strong', 'Very strong'][s];
+  });
+</script>
 {% endblock %}

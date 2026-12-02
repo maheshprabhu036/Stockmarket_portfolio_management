@@ -1,88 +1,35 @@
-{% extends "base.html" %}
-
-{% block title %}Admin Management - Super Administrator{% endblock %}
-{% block page_title %}Administrator Account Management{% endblock %}
-
+{% extends "_admin.html" %}
+{% from "_macros.html" import csrf, status, empty %}
+{% block title %}Administrators{% endblock %}
+{% block heading %}Administrators{% endblock %}
 {% block content %}
-<div class="container-fluid p-0">
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-        <div>
-            <h4 class="fw-bold text-white mb-1">
-                <i class="bi bi-shield-check text-warning me-2"></i>Admin Management
-            </h4>
-            <p class="text-secondary small mb-0">Super Administrator controls for creating, monitoring, and revoking administrative roles.</p>
+<div class="page-head"><div><h1>Administrators</h1><p>Role changes run in one transaction with an audit row. The last SUPER_ADMIN can never be demoted.</p></div></div>
+<div class="row g-3">
+  <div class="col-xl-7">
+    <div class="card-x"><div class="hd"><h3><i class="bi bi-person-gear"></i> Staff accounts</h3><span class="fs-11 muted">vw_user_role_overview</span></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Role</th><th>Assigned</th><th>By</th><th>Status</th><th></th></tr></thead>
+        <tbody>{% for a in admins %}<tr>
+          <td><span class="fw-600">{{ a.name }}</span><div class="fs-11 muted">{{ a.email }}</div></td>
+          <td><span class="role-badge {{ a.role_name }}">{{ a.role_name }}</span></td>
+          <td class="fs-12">{{ a.assigned_at|dt }}</td><td class="fs-12 muted">{{ a.assigned_by_name or 'system' }}</td><td>{{ status(a.account_status) }}</td>
+          <td class="r">{% if a.role_name == 'ADMIN' %}
+            <form method="post" action="{{ url_for('admin.remove_admin', target_user_id=a.user_id) }}" data-confirm="Revoke admin rights from {{ a.name }}?">{{ csrf() }}
+              <button class="btn btn-soft btn-sm"><i class="bi bi-person-dash"></i> Revoke</button></form>{% endif %}</td>
+        </tr>{% endfor %}</tbody></table></div></div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card-x"><div class="hd"><h3><i class="bi bi-person-plus"></i> Promote an investor</h3></div>
+      <div class="bd">
+        <form method="get" class="d-flex gap-2 mb-3"><input class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Search active investors"><button class="btn btn-soft btn-sm">Search</button></form>
+        {% for u in candidates %}
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom" style="border-color: var(--border) !important">
+          <div><div class="fw-600">{{ u.name }}</div><div class="fs-11 muted">{{ u.email }}</div></div>
+          <form method="post" action="{{ url_for('admin.add_admin') }}" data-confirm="Promote {{ u.name }} to ADMIN?">{{ csrf() }}
+            <input type="hidden" name="target_user_id" value="{{ u.user_id }}"><button class="btn btn-primary btn-sm">Promote</button></form>
         </div>
-        <a href="{{ url_for('admin.add_admin') }}" class="btn btn-warning btn-sm fw-semibold text-dark">
-            <i class="bi bi-person-plus me-1"></i> Add Admin
-        </a>
-    </div>
-
-    <!-- Security Information Box -->
-    <div class="alert alert-dark border-secondary p-3 mb-4 small text-secondary">
-        <strong class="text-white d-block mb-1"><i class="bi bi-shield-lock me-1 text-info"></i>Role-Based Access Control Policy:</strong>
-        Only Super Administrators can promote users or revoke administrative privileges. All role modifications are recorded in the <code>Audit_Log</code> table with the acting user ID, affected user ID, previous role, and new role.
-    </div>
-
-    <!-- Active Administrators Table -->
-    <div class="card-custom p-0 overflow-hidden">
-        <div class="p-3 border-bottom border-secondary d-flex justify-content-between align-items-center">
-            <h6 class="fw-bold text-white mb-0">Active Administrators ({{ admins|length }} Accounts)</h6>
-            <small class="text-secondary">Sorted by role hierarchy</small>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-custom mb-0">
-                <thead>
-                    <tr>
-                        <th>User ID</th>
-                        <th>Name & Email</th>
-                        <th>Contact</th>
-                        <th>Role</th>
-                        <th>Assigned At</th>
-                        <th>Assigned By</th>
-                        <th>Status</th>
-                        <th class="text-end">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for a in admins %}
-                    <tr>
-                        <td class="text-secondary">#{{ a.user_id }}</td>
-                        <td>
-                            <strong class="text-white d-block">{{ a.name }}</strong>
-                            <small class="text-secondary">{{ a.email }}</small>
-                        </td>
-                        <td><small class="text-secondary">{{ a.phone }}</small></td>
-                        <td>
-                            {% if a.role_name == 'SUPER_ADMIN' %}
-                            <span class="badge bg-danger">SUPER_ADMIN</span>
-                            {% else %}
-                            <span class="badge bg-warning text-dark">ADMIN</span>
-                            {% endif %}
-                        </td>
-                        <td><small class="text-secondary">{{ str(a.assigned_at)[:16] }}</small></td>
-                        <td><small class="text-info">{{ a.assigned_by_name or 'System Bootstrap' }}</small></td>
-                        <td>
-                            <span class="badge {% if a.account_status == 'ACTIVE' %}bg-success{% else %}bg-secondary{% endif %}">
-                                {{ a.account_status }}
-                            </span>
-                        </td>
-                        <td class="text-end">
-                            {% if a.role_name == 'ADMIN' %}
-                            <form method="POST" action="{{ url_for('admin.remove_admin', target_user_id=a.user_id) }}" class="d-inline"
-                                  onsubmit="return confirm('Revoke Administrator privileges for {{ a.name }} ({{ a.email }}) and demote back to standard USER?');">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Revoke Admin Privileges">
-                                    <i class="bi bi-shield-x me-1"></i> Revoke Admin
-                                </button>
-                            </form>
-                            {% else %}
-                            <span class="badge bg-secondary text-muted">Primary Root</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+        {% else %}{{ empty('person', 'No eligible investors') }}{% endfor %}
+        <div class="fs-11 text-faint mt-2">Investors with holdings or open orders cannot become staff (segregation of duties).</div>
+      </div></div>
+  </div>
 </div>
 {% endblock %}

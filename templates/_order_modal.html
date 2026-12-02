@@ -1,0 +1,11 @@
+{# Kite-style order window. Opened by any [data-order] button; submitted via fetch, returns the SQL trace. #}
+<div class="modal fade" id="orderModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 460px">
+    <div class="modal-content p-0 overflow-hidden">
+      <form class="ticket" id="orderForm" autocomplete="off" novalidate>
+        {% include "_ticket_fields.html" %}
+      </form>
+      <div id="orderResult" class="p-3 d-none"></div>
+    </div>
+  </div>
+</div>

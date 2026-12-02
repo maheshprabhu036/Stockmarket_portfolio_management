@@ -1,0 +1,52 @@
+{# Shared order-ticket body (modal + stock page). JS in app.js wires every .ticket form. #}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="stock_id" value="{{ stock.stock_id if stock is defined and stock else '' }}">
+<input type="hidden" name="side" value="{{ side if side is defined else 'BUY' }}">
+<input type="hidden" name="order_type" value="MARKET">
+<div class="ticket-head">
+  <div class="d-flex justify-content-between align-items-start gap-2">
+    <div>
+      <div class="t-sym" data-t-symbol>{{ stock.symbol if stock is defined and stock else 'SYMBOL' }}</div>
+      <div class="t-ltp">NSE · LTP ₹<span class="num" data-t-ltp {% if stock is defined and stock %}data-ltp="{{ stock.stock_id }}"{% endif %}>{{ (stock.current_price|num) if stock is defined and stock else '0.00' }}</span></div>
+    </div>
+    <div class="side-switch" role="group" aria-label="Order side">
+      <button type="button" data-side="BUY" class="on">BUY</button>
+      <button type="button" data-side="SELL">SELL</button>
+    </div>
+  </div>
+</div>
+<div class="ticket-body">
+  <div class="ticket-type">
+    <button type="button" data-type="MARKET" class="on">Market</button>
+    <button type="button" data-type="LIMIT">Limit</button>
+    <span class="ms-auto fs-11 muted align-self-center" data-t-held></span>
+  </div>
+  <div class="row g-2">
+    <div class="col-6">
+      <label class="form-label">Quantity</label>
+      <div class="qty-stepper">
+        <button type="button" data-qty-step="-1" aria-label="Decrease">−</button>
+        <input type="number" class="form-control num" name="quantity" value="1" min="1" max="100000" step="1" required>
+        <button type="button" data-qty-step="1" aria-label="Increase">+</button>
+      </div>
+    </div>
+    <div class="col-6">
+      <label class="form-label">Price <span class="muted fw-normal" data-price-hint>(market)</span></label>
+      <div class="input-group">
+        <span class="input-group-text">₹</span>
+        <input type="number" class="form-control num" name="limit_price" step="0.05" min="0.05" disabled placeholder="At market">
+      </div>
+    </div>
+  </div>
+  <div class="est mt-3">
+    <div class="row-line"><span>Order value</span><span class="num" data-est-gross>₹0.00</span></div>
+    <div class="row-line"><span>Brokerage <span class="text-faint">(0.03%, max ₹{{ brokerage_cap|int }})</span></span><span class="num" data-est-charges>₹0.00</span></div>
+    <div class="row-line total"><span data-est-label>Required</span><span class="num" data-est-net>₹0.00</span></div>
+  </div>
+  <div class="d-flex justify-content-between fs-12 mt-2">
+    <span class="muted">Available cash</span><span class="num fw-600" data-cash>{{ (current_user.cash_balance|inr) if current_user else '—' }}</span>
+  </div>
+  <div class="text-danger fs-12 mt-2 d-none" data-t-error></div>
+  <button type="submit" class="btn btn-buy btn-lg w-100 mt-3" data-t-submit>Buy</button>
+  <div class="fs-11 text-faint text-center mt-2"><i class="bi bi-shield-check"></i> Executed as one ACID transaction · row-level locks</div>
+</div>

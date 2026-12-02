@@ -1,0 +1,26 @@
+{% extends "_investor.html" %}
+{% from "_macros.html" import empty %}
+{% block title %}Leaderboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Investor leaderboard</h1>
+    <p>Ranked with window functions in <code>vw_leaderboard</code>: <code>RANK() OVER (ORDER BY return)</code> and <code>DENSE_RANK() OVER (ORDER BY net_worth)</code>.</p></div>
+</div>
+<div class="card-x">
+  {% if rows %}
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th class="c">Rank</th><th>Investor</th><th class="r">Net deposits</th><th class="r">Net worth</th><th class="r">Total return</th><th class="r">Return %</th><th class="r">Holdings</th><th class="c">Net-worth rank</th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr {% if r.user_id == me %}style="background: var(--accent-soft)"{% endif %}>
+        <td class="c fs-15 fw-700"><span class="num {{ '' if r.return_rank <= 3 else 'muted' }}">{{ '%02d'|format(r.return_rank) }}</span></td>
+        <td><div class="d-flex align-items-center gap-2"><span class="avatar" style="width: 28px; height: 28px; font-size: 11px">{{ r.name|initials }}</span>
+          <span class="fw-600">{{ r.name }}</span>{% if r.user_id == me %}<span class="chip accent">You</span>{% endif %}</div></td>
+        <td class="r num">{{ r.net_deposits|inr }}</td><td class="r num fw-600">{{ r.net_worth|inr }}</td>
+        <td class="r num {{ r.total_return|tone }}">{{ r.total_return|signed }}</td>
+        <td class="r num fw-700 {{ r.return_percent|tone }}">{{ r.return_percent|pct }}</td>
+        <td class="r num">{{ r.holdings_count }}</td><td class="c"><span class="chip">#{{ r.net_worth_rank }}</span></td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}{{ empty('trophy', 'No investors ranked yet') }}{% endif %}
+  <div class="ft">Return % = (net worth − net deposits) / net deposits. Ties share a rank (RANK); DENSE_RANK leaves no gaps.</div>
+</div>
+{% endblock %}

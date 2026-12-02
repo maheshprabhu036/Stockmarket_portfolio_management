@@ -11,3 +11,9 @@ venv/
 ENV/
 .idea/
 .vscode/
+
+# StockPulse runtime data (SQLite DB, generated secret key)
+instance/
+.venv/
+server.log
+.DS_Store

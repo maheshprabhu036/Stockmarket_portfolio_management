@@ -1,137 +1,57 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ report.title }} - StockPulse Financial Statement</title>
-    <style>
-        body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; color: #111; background: #fff; margin: 24px; line-height: 1.4; }
-        .header-title { font-size: 18px; font-weight: 700; border-bottom: 2px solid #111; padding-bottom: 6px; margin-bottom: 12px; }
-        .meta-grid { display: flex; justify-content: space-between; border-bottom: 1px solid #ddd; padding-bottom: 8px; margin-bottom: 12px; font-size: 11px; }
-        .meta-col { flex: 1; }
-        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-        th { background-color: #f3f4f6; border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; }
-        td { border: 1px solid #e2e8f0; padding: 6px 8px; font-size: 11px; }
-        .profit { color: #047857; font-weight: 600; }
-        .loss { color: #b91c1c; font-weight: 600; }
-        .footer { margin-top: 24px; font-size: 9px; color: #64748b; border-top: 1px solid #cbd5e1; padding-top: 8px; }
-        .print-btn { background: #0f172a; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; font-size: 11px; cursor: pointer; margin-bottom: 12px; }
-        @media print { .print-btn { display: none; } body { margin: 8px; } }
-    </style>
+  <meta charset="utf-8">
+  <title>{{ report.title }} · StockPulse statement</title>
+  <style>
+    body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #141821; margin: 0; background: #eef1f5; font-size: 12px; }
+    .sheet { max-width: 1000px; margin: 24px auto; background: #fff; padding: 36px 40px; box-shadow: 0 8px 30px rgba(0,0,0,.08); border-radius: 8px; }
+    header { display: flex; justify-content: space-between; border-bottom: 2px solid #141821; padding-bottom: 14px; margin-bottom: 18px; }
+    .brand { font-size: 20px; font-weight: 700; } .brand span { color: #2f6bff; }
+    .muted { color: #687386; } h1 { font-size: 17px; margin: 0 0 4px; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0 20px; }
+    .box { border: 1px solid #e3e7ed; border-radius: 6px; padding: 9px 11px; } .box .k { font-size: 10.5px; color: #687386; } .box .v { font-weight: 700; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #687386; border-bottom: 1px solid #141821; padding: 6px 6px; }
+    td { padding: 6px; border-bottom: 1px solid #edf0f4; } .r { text-align: right; }
+    .up { color: #0e9f5e; } .down { color: #e0344b; }
+    footer { margin-top: 26px; font-size: 10.5px; color: #687386; border-top: 1px solid #e3e7ed; padding-top: 10px; display: flex; justify-content: space-between; }
+    .actions { text-align: center; margin: 16px; } .actions button { font: inherit; padding: 8px 18px; border-radius: 6px; border: 0; background: #2f6bff; color: #fff; cursor: pointer; }
+    @media print { body { background: #fff; } .sheet { box-shadow: none; margin: 0; max-width: none; } .actions { display: none; } }
+  </style>
 </head>
-<body>
-    <button class="print-btn" onclick="window.print();">Print / Save as PDF</button>
-
-    <div class="header-title">StockPulse — {{ report.title }}</div>
-    
-    <div class="meta-grid">
-        <div class="meta-col">
-            <div><strong>Investor Account:</strong> {{ report.summary.user.name }}</div>
-            <div><strong>Account Email:</strong> {{ report.summary.user.email }}</div>
-        </div>
-        <div class="meta-col">
-            <div><strong>Statement Type:</strong> {{ report.report_type }}</div>
-            <div><strong>Total Records:</strong> {{ report.count }}</div>
-        </div>
-        <div class="meta-col" style="text-align: right;">
-            <div><strong>Portfolio Valuation:</strong> ₹{{ "{:,.2f}".format(report.summary.total_current_value) }}</div>
-            <div><strong>Net P&L:</strong> ₹{{ "{:,.2f}".format(report.summary.total_pnl) }} ({{ report.summary.pnl_percent }}%)</div>
-        </div>
+<body class="no-live">
+  <div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div>
+  <div class="sheet">
+    <header>
+      <div><div class="brand">Stock<span>Pulse</span></div><div class="muted">Paper-trading account statement</div></div>
+      <div style="text-align: right"><b>{{ user.name }}</b><br><span class="muted">{{ user.email }} · Client ID SP{{ '%05d'|format(user.user_id) }}</span><br>
+        <span class="muted">Generated {{ generated.strftime('%d %b %Y') }}{% if start_date or end_date %} · Period {{ start_date or '…' }} → {{ end_date or 'today' }}{% endif %}</span></div>
+    </header>
+    <h1>{{ report.title }}</h1><div class="muted">{{ report.count }} record(s)</div>
+    {% set s = report.summary %}
+    <div class="grid">
+      <div class="box"><div class="k">Net worth</div><div class="v">{{ s.net_worth|inr }}</div></div>
+      <div class="box"><div class="k">Holdings value</div><div class="v">{{ s.total_current_value|inr }}</div></div>
+      <div class="box"><div class="k">Unrealised P&amp;L</div><div class="v {{ s.total_pnl|tone }}">{{ s.total_pnl|signed }}</div></div>
+      <div class="box"><div class="k">Cash balance</div><div class="v">{{ s.cash_balance|inr }}</div></div>
     </div>
-
-    {% if report.report_type in ['all_transactions', 'buy_transactions', 'sell_transactions'] %}
     <table>
-        <thead>
-            <tr>
-                <th>Tx ID</th><th>Execution Date</th><th>Time</th><th>Symbol</th><th>Company Name</th>
-                <th>Type</th><th>Units</th><th>Price (₹)</th><th>Total (₹)</th><th>Status</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for r in report.records %}
-            <tr>
-                <td>#{{ r.transaction_id }}</td>
-                <td>{{ r.transaction_date }}</td>
-                <td>{{ r.transaction_time }}</td>
-                <td><strong>{{ r.symbol }}</strong></td>
-                <td>{{ r.company_name }}</td>
-                <td>{{ r.transaction_type }}</td>
-                <td>{{ r.quantity }}</td>
-                <td>₹{{ "{:,.2f}".format(r.price) }}</td>
-                <td>₹{{ "{:,.2f}".format(r.total_amount) }}</td>
-                <td>{{ r.transaction_status }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
+      <thead><tr>{% for key, label in columns %}<th class="{{ 'r' if key not in ('symbol', 'company_name', 'sector', 'transaction_type', 'transaction_date', 'transaction_time', 'txn_type', 'description', 'direction', 'created_at') }}">{{ label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for r in report.records %}<tr>
+        {% for key, label in columns %}{% set v = r[key] %}
+          {% if key in ('symbol', 'company_name', 'sector', 'transaction_type', 'transaction_time', 'txn_type', 'description', 'direction') %}<td>{{ v if v is not none else '' }}</td>
+          {% elif key in ('transaction_date', 'created_at') %}<td>{{ v|dt }}</td>
+          {% elif key in ('transaction_id', 'order_id', 'fund_txn_id', 'quantity', 'total_quantity', 'open_quantity') %}<td class="r">{{ v if v is not none else '—' }}</td>
+          {% elif key in ('profit_loss', 'realized_pnl', 'unrealized_pnl', 'total_pnl', 'day_pnl') %}<td class="r {{ (v or 0)|tone }}">{{ (v|signed(2, False)) if v is not none else '—' }}</td>
+          {% elif key in ('profit_loss_percent', 'weight_percent') %}<td class="r">{{ '%.2f%%'|format(v or 0) }}</td>
+          {% else %}<td class="r">{{ v|num if v is not none else '—' }}</td>{% endif %}
+        {% endfor %}</tr>
+      {% else %}<tr><td colspan="{{ columns|length }}" class="muted" style="text-align: center; padding: 24px">No records</td></tr>{% endfor %}
+      </tbody>
     </table>
-
-    {% elif report.report_type in ['portfolio_holdings', 'profit_loss'] %}
-    <table>
-        <thead>
-            <tr>
-                <th>Symbol</th><th>Company Name</th><th>Sector</th><th>Units</th>
-                <th>Avg Buy Price</th><th>Current Price</th>
-                <th>Total Investment</th><th>Current Valuation</th>
-                <th>Profit / Loss</th><th>Return (%)</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for r in report.records %}
-            <tr>
-                <td><strong>{{ r.symbol }}</strong></td>
-                <td>{{ r.company_name }}</td>
-                <td>{{ r.sector }}</td>
-                <td>{{ r.total_quantity }}</td>
-                <td>₹{{ "{:,.2f}".format(r.average_buy_price) }}</td>
-                <td>₹{{ "{:,.2f}".format(r.current_price) }}</td>
-                <td>₹{{ "{:,.2f}".format(r.total_investment) }}</td>
-                <td>₹{{ "{:,.2f}".format(r.current_value) }}</td>
-                <td class="{% if r.profit_loss >= 0 %}profit{% else %}loss{% endif %}">
-                    ₹{{ "{:,.2f}".format(r.profit_loss) }}
-                </td>
-                <td class="{% if r.profit_loss_percent >= 0 %}profit{% else %}loss{% endif %}">
-                    {{ r.profit_loss_percent }}%
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-
-    {% elif report.report_type == 'stock_wise_investment' %}
-    <table>
-        <thead>
-            <tr>
-                <th>Symbol</th><th>Company Name</th><th>Sector</th><th>Units Held</th>
-                <th>Avg Cost Price</th><th>Current Price</th>
-                <th>Total Invested</th><th>Current Valuation</th>
-                <th>Unrealized P&L</th><th>Return (%)</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for r in report.records %}
-            <tr>
-                <td><strong>{{ r.symbol }}</strong></td>
-                <td>{{ r.company_name }}</td>
-                <td>{{ r.sector }}</td>
-                <td>{{ r.total_quantity }}</td>
-                <td>₹{{ "{:,.2f}".format(r.average_buy_price) }}</td>
-                <td>₹{{ "{:,.2f}".format(r.current_price) }}</td>
-                <td>₹{{ "{:,.2f}".format(r.total_investment) }}</td>
-                <td>₹{{ "{:,.2f}".format(r.current_value) }}</td>
-                <td class="{% if r.unrealized_pnl >= 0 %}profit{% else %}loss{% endif %}">
-                    ₹{{ "{:,.2f}".format(r.unrealized_pnl) }}
-                </td>
-                <td class="{% if r.return_percentage >= 0 %}profit{% else %}loss{% endif %}">
-                    {{ r.return_percentage }}%
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% endif %}
-
-    <div class="footer">
-        <strong>Academic Demonstration Notice:</strong> This statement is generated from simulated paper-trading records within a MySQL relational database for DBMS laboratory evaluation. Not affiliated with real financial exchanges. Generated &copy; 2026 StockPulse.
-    </div>
+    <footer><span>Simulated paper-trading statement for educational use. Prices are not live market data.</span><span>StockPulse</span></footer>
+  </div>
 </body>
 </html>

@@ -1,50 +1,43 @@
-{% extends "base.html" %}
-
-{% block title %}Admin Login - StockPulse{% endblock %}
-{% block page_title %}Administrator Portal{% endblock %}
-
-{% block content %}
-<div class="row justify-content-center py-5">
-    <div class="col-md-5 col-lg-4">
-        <div class="card-custom p-4 p-md-5" style="border-color: rgba(234, 179, 8, 0.4);">
-            <div class="text-center mb-4">
-                <div class="stat-icon bg-warning bg-opacity-25 text-warning mx-auto mb-3" style="width: 60px; height: 60px; font-size: 1.8rem;">
-                    <i class="bi bi-shield-lock-fill"></i>
-                </div>
-                <h3 class="fw-bold text-white">Admin Authentication</h3>
-                <p class="text-secondary small">Restricted access — Authorized personnel only</p>
-            </div>
-
-            <form method="POST" action="{{ url_for('admin.login') }}">
-                <div class="mb-3">
-                    <label for="email" class="form-label text-secondary small">Admin Email</label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-dark border-secondary text-warning"><i class="bi bi-shield"></i></span>
-                        <input type="email" class="form-control" id="email" name="email" placeholder="admin@stockpulse.com" value="admin@stockpulse.com" required autofocus>
-                    </div>
-                </div>
-
-                <div class="mb-4">
-                    <label for="password" class="form-label text-secondary small">Admin Password</label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-dark border-secondary text-warning"><i class="bi bi-key-fill"></i></span>
-                        <input type="password" class="form-control" id="password" name="password" placeholder="Admin@123" value="Admin@123" required>
-                    </div>
-                </div>
-
-                <div class="d-grid mb-3">
-                    <button type="submit" class="btn btn-warning py-2 fw-bold text-dark">
-                        <i class="bi bi-shield-check me-2"></i> Authenticate as Administrator
-                    </button>
-                </div>
-            </form>
-
-            <div class="text-center">
-                <a href="{{ url_for('auth.login') }}" class="text-secondary small text-decoration-none">
-                    <i class="bi bi-person me-1"></i> User Login Portal
-                </a>
-            </div>
-        </div>
-    </div>
+{% extends "_auth.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Admin sign in{% endblock %}
+{% block art_class %}admin{% endblock %}
+{% block art %}
+<h1>Admin Console</h1>
+<p class="lead-x">Restricted to SUPER_ADMIN and ADMIN roles. Investor accounts are refused here, and every attempt is written to Login_History.</p>
+<ul class="feature-ul">
+  <li><i class="bi bi-people"></i>Investor oversight, KYC suspension, fund adjustments</li>
+  <li><i class="bi bi-broadcast"></i>Market open/close, price simulator, listings</li>
+  <li><i class="bi bi-journal-text"></i>Tamper-proof audit trail & login monitoring</li>
+  <li><i class="bi bi-diagram-3"></i>Data platform: data model, query console, integrity monitoring</li>
+</ul>
+{% endblock %}
+{% block form %}
+<div class="mb-3"><span class="chip warn"><i class="bi bi-shield-lock"></i> Authorised personnel only</span></div>
+<h2>Administrator sign in</h2>
+<p class="muted mb-4">Use your staff credentials</p>
+<form method="post" action="{{ url_for('admin.login') }}">
+  {{ csrf() }}
+  <input type="hidden" name="next" value="{{ next_url or '' }}">
+  <div class="mb-3"><label class="form-label" for="email">Admin email</label><input class="form-control" id="email" name="email" type="email" autocomplete="username" required autofocus></div>
+  <div class="mb-3"><label class="form-label" for="password">Password</label><input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required></div>
+  <button class="btn btn-warning btn-lg w-100"><i class="bi bi-shield-check"></i> Sign in to console</button>
+</form>
+<p class="text-center mt-3 fs-12"><a class="muted" href="{{ url_for('auth.login') }}"><i class="bi bi-person"></i> Investor sign in</a></p>
+{% if demo_mode %}
+<div class="demo-box mt-4">
+  <div class="fs-11 fw-600 muted ls-up mb-1">Demo staff accounts</div>
+  {% for name, mail, role in (('Super Administrator', 'superadmin@stockpulse.com', 'SUPER_ADMIN'), ('Compliance Admin', 'admin@stockpulse.com', 'ADMIN')) %}
+  <button type="button" class="demo-btn" data-fill="{{ mail }}"><span class="avatar admin" style="width: 26px; height: 26px; font-size: 10px">{{ name|initials }}</span>
+    <span class="flex-fill"><b>{{ name }}</b> <span class="role-badge {{ role }}">{{ role }}</span><br><span class="muted">{{ mail }}</span></span><span class="muted mono fs-11">Admin@123</span></button>
+  {% endfor %}
 </div>
+<script>
+  document.querySelectorAll('[data-fill]').forEach((b) => b.addEventListener('click', () => {
+    document.getElementById('email').value = b.dataset.fill;
+    document.getElementById('password').value = 'Admin@123';
+    document.getElementById('password').focus();
+  }));
+</script>
+{% endif %}
 {% endblock %}

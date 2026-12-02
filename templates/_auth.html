@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block body %}
+{% set td = terminal_data() %}
+{% set ic = index_chart(180, 900, 190) %}
+<div class="auth-wrap">
+  <section class="auth-art {% block art_class %}{% endblock %}">
+    <a href="{{ url_for('landing') }}" class="brand">
+      <span class="brand-mark"><i class="bi bi-activity"></i></span><span>StockPulse<small style="color: #8E959F">PAPER TRADING</small></span>
+    </a>
+    <div>
+      {% block art %}
+      <h1>Paper-trade India's largest companies on a database you can inspect.</h1>
+      <p class="lead-x">Every order runs as one ACID transaction. You can open the SQL behind it after each trade.</p>
+      {% endblock %}
+      {% if ic %}
+      <div class="auth-chart" aria-label="{{ td.index.name }} index, last six months, {{ ic.change_percent|pct }}">
+        <div class="meta">{{ td.index.name }} · 6 months · <b data-index-value>{{ td.index.value|num }}</b>
+          <span class="num {{ ic.change_percent|tone }}">{{ ic.change_percent|pct }}</span></div>
+        <svg viewBox="0 0 {{ ic.width }} {{ ic.height }}" preserveAspectRatio="none" role="img">
+          <path d="{{ ic.area }}" fill="rgba(110,155,245,.10)"/>
+          <path d="{{ ic.line }}" fill="none" stroke="#8FB2F8" stroke-width="1.6" vector-effect="non-scaling-stroke" class="hero-line"/>
+        </svg>
+      </div>
+      {% endif %}
+      <div class="mini-quotes">
+        {% for q in td.ticker[:6] %}
+        <div class="mini-quote">
+          <div class="d-flex justify-content-between gap-2"><span class="s">{{ q.symbol }}</span>
+            <span class="num fs-11 {{ q.day_change|tone }}" data-chg-wrap="{{ q.stock_id }}"><span data-chgp="{{ q.stock_id }}">{{ q.day_change_percent|pct }}</span></span></div>
+          <div class="p"><span data-ltp="{{ q.stock_id }}">{{ q.current_price|num }}</span></div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="fs-12" style="color: #8E959F">Simulated NSE prices · {{ db_label }}</div>
+  </section>
+  <section class="auth-form">
+    <div class="auth-card">
+      {% block form %}{% endblock %}
+    </div>
+  </section>
+</div>
+{% endblock %}

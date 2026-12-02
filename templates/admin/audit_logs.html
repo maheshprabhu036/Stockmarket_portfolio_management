@@ -1,82 +1,23 @@
-{% extends "base.html" %}
-
-{% block title %}System Audit Logs - Admin Panel{% endblock %}
-{% block page_title %}Security & Operational Audit Log{% endblock %}
-
+{% extends "_admin.html" %}
+{% from "_macros.html" import pager, empty %}
+{% block title %}Audit trail{% endblock %}
+{% block heading %}Audit trail{% endblock %}
 {% block content %}
-<div class="container-fluid p-0">
-    <div class="mb-4">
-        <h4 class="fw-bold text-white mb-1"><i class="bi bi-journal-text text-info me-2"></i>System Audit Trail</h4>
-        <p class="text-secondary small mb-0">Immutable compliance record tracking authentication events, trading orders, role promotions, and equity adjustments.</p>
-    </div>
-
-    <div class="card-custom p-0 overflow-hidden">
-        <div class="table-responsive">
-            <table class="table table-custom mb-0">
-                <thead>
-                    <tr>
-                        <th>Log ID</th>
-                        <th>Timestamp</th>
-                        <th>Acting User</th>
-                        <th>Affected User</th>
-                        <th>Action</th>
-                        <th>Target Table</th>
-                        <th>Prev Value</th>
-                        <th>New Value</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for log in logs %}
-                    <tr>
-                        <td class="text-secondary">#{{ log.log_id }}</td>
-                        <td><small class="text-white">{{ str(log.action_timestamp)[:19] }}</small></td>
-                        <td>
-                            {% if log.actor_name %}
-                            <strong class="text-white d-block">{{ log.actor_name }}</strong>
-                            <small class="text-secondary">{{ log.actor_email }}</small>
-                            {% else %}
-                            <span class="badge bg-secondary text-light">SYSTEM</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if log.target_name %}
-                            <span class="text-white d-block">{{ log.target_name }}</span>
-                            <small class="text-secondary">{{ log.target_email }}</small>
-                            {% else %}
-                            <span class="text-secondary">—</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% set action_colors = {
-                                'BUY_ORDER': 'bg-success',
-                                'SELL_ORDER': 'bg-danger',
-                                'USER_REGISTER': 'bg-primary',
-                                'USER_LOGIN': 'bg-info text-dark',
-                                'USER_LOGOUT': 'bg-secondary',
-                                'PRICE_UPDATE': 'bg-warning text-dark',
-                                'ROLE_CHANGE': 'bg-danger',
-                                'ADD_STOCK': 'bg-primary',
-                                'DELETE_STOCK': 'bg-danger',
-                                'PASSWORD_CHANGE': 'bg-info text-dark',
-                                'PASSWORD_RESET': 'bg-warning text-dark',
-                                'STATUS_CHANGE': 'bg-warning text-dark'
-                            } %}
-                            <span class="badge {{ action_colors.get(log.action, 'bg-secondary') }}">
-                                {{ log.action }}
-                            </span>
-                        </td>
-                        <td><code class="text-info">{{ log.table_name }}</code></td>
-                        <td><small class="text-secondary">{{ log.previous_value or '—' }}</small></td>
-                        <td><small class="text-white">{{ log.new_value or '—' }}</small></td>
-                        <td>
-                            <small class="text-secondary">{{ (log.description or '')[:90] }}{% if (log.description or '')|length > 90 %}...{% endif %}</small>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+<div class="page-head"><div><h1>Audit trail</h1><p>{{ total }} entries · append-only (triggers abort any UPDATE/DELETE on <code>Audit_Log</code>)</p></div>
+  <form class="filter-bar" method="get">
+    <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Search description or email" style="width: 230px">
+    <select class="form-select form-select-sm" name="action"><option value="ALL">All actions</option>{% for a in actions %}<option {{ 'selected' if action == a }}>{{ a }}</option>{% endfor %}</select>
+    <button class="btn btn-primary btn-sm">Filter</button></form></div>
+<div class="card-x">
+  {% if logs %}<div class="tbl-wrap"><table class="tbl compact">
+    <thead><tr><th>#</th><th>Timestamp</th><th>Action</th><th>Actor</th><th>Affected</th><th>Entity</th><th>Change</th><th>Description</th><th>IP</th></tr></thead>
+    <tbody>{% for l in logs %}<tr><td class="mono fs-12 muted">{{ l.log_id }}</td><td class="fs-12 text-nowrap">{{ l.action_timestamp|dt }}</td>
+      <td><span class="chip {{ 'down' if l.action in ('ACCOUNT_LOCKED', 'ORDER_REJECTED', 'STATUS_CHANGE', 'DELETE_STOCK', 'DELIST_STOCK') else ('violet' if l.action in ('ROLE_CHANGE', 'SQL_CONSOLE', 'SETTING_CHANGE') else '') }}">{{ l.action }}</span></td>
+      <td class="fs-12">{{ l.actor_name or 'system' }}</td><td class="fs-12 muted">{{ l.target_name or '—' }}</td>
+      <td class="mono fs-11 muted">{{ l.table_name }}{{ '#' ~ l.record_id if l.record_id else '' }}</td>
+      <td class="fs-11">{% if l.previous_value or l.new_value %}<span class="muted">{{ l.previous_value or '∅' }}</span> → {{ l.new_value or '∅' }}{% endif %}</td>
+      <td class="fs-12" style="max-width: 360px">{{ l.description }}</td><td class="mono fs-11 muted">{{ l.ip_address or '' }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty('journal', 'No audit entries') }}{% endif %}
+  <div class="ft d-flex justify-content-between align-items-center"><span>Page {{ page }} of {{ pages }}</span>{{ pager(page, pages, 'admin.audit_logs', action=action, q=q) }}</div>
 </div>
 {% endblock %}

@@ -1,0 +1,24 @@
+{% extends "_investor.html" %}
+{% from "_macros.html" import csrf, empty, status %}
+{% block title %}Price alerts{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Price alerts</h1>
+    <p>Alerts fire <b>inside the database</b>: trigger <code>trg_stocks_after_update_alerts</code> marks them TRIGGERED the moment a price update crosses your target.</p></div>
+</div>
+<div class="card-x">
+  {% if alerts %}
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Instrument</th><th>Condition</th><th class="r">Target</th><th class="r">LTP</th><th class="r">Triggered at</th><th>Status</th><th>Created</th><th></th></tr></thead>
+    <tbody>{% for a in alerts %}
+      <tr><td><a class="fw-600" href="{{ url_for('market.detail', stock_id=a.stock_id) }}">{{ a.symbol }}</a><div class="fs-11 muted">{{ a.company_name }}</div></td>
+        <td><span class="chip {{ 'up' if a.alert_condition == 'ABOVE' else 'down' }}"><i class="bi bi-arrow-{{ 'up' if a.alert_condition == 'ABOVE' else 'down' }}"></i> {{ a.alert_condition }}</span></td>
+        <td class="r num fw-600">{{ a.target_price|inr }}</td><td class="r num" data-ltp="{{ a.stock_id }}">{{ a.current_price|num }}</td>
+        <td class="r num">{{ (a.triggered_price|inr) if a.triggered_price else '—' }}<div class="fs-11 muted">{{ a.triggered_at|dt if a.triggered_at else '' }}</div></td>
+        <td>{{ status(a.status) }}{% if a.status == 'TRIGGERED' and not a.is_read %} <span class="chip warn">new</span>{% endif %}</td>
+        <td class="fs-12 muted">{{ a.created_at|dt }}</td>
+        <td class="r">{% if a.status == 'ACTIVE' %}<form method="post" action="{{ url_for('watchlist.alert_cancel', alert_id=a.alert_id) }}">{{ csrf() }}<button class="btn btn-soft btn-sm">Cancel</button></form>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}{{ empty('bell', 'No alerts yet', 'Open any stock page and set an ABOVE / BELOW alert.', url_for('market.index'), 'Browse stocks') }}{% endif %}
+</div>
+{% endblock %}

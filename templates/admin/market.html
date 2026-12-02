@@ -1,0 +1,40 @@
+{% extends "_admin.html" %}
+{% from "_macros.html" import csrf, side, empty %}
+{% block title %}Market control{% endblock %}
+{% block heading %}Market control{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Market control</h1><p>Persisted settings live in <code>Audit_Log</code> (<code>SETTING_CHANGE</code>). Opening the market runs the matching engine for queued after-market orders.</p></div></div>
+<div class="row g-3 mb-3">
+  <div class="col-lg-4"><div class="card-x h-100"><div class="bd">
+    <div class="lbl muted fs-12 fw-600 ls-up mb-1">Trading session</div>
+    <div class="fs-22 fw-700 {{ 'up' if state.status == 'OPEN' else 'down' }}">{{ state.status }}</div>
+    <div class="muted fs-12 mb-3">Trading date {{ state.trading_date or '—' }}</div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="{{ 'close' if state.status == 'OPEN' else 'open' }}">
+      <button class="btn {{ 'btn-danger' if state.status == 'OPEN' else 'btn-success' }} w-100"><i class="bi bi-{{ 'stop-circle' if state.status == 'OPEN' else 'play-circle' }}"></i> {{ 'Close market' if state.status == 'OPEN' else 'Open market' }}</button></form>
+    <div class="fs-11 text-faint mt-2">When closed: market orders are refused, limit orders queue as after-market orders, prices freeze.</div>
+  </div></div></div>
+  <div class="col-lg-4"><div class="card-x h-100"><div class="bd">
+    <div class="lbl muted fs-12 fw-600 ls-up mb-1">Price simulator</div>
+    <div class="fs-22 fw-700">{{ 'RUNNING' if state.simulation else 'PAUSED' }}</div>
+    <div class="muted fs-12 mb-3">Correlated random walk · 0.05 tick size · ±9% soft circuit</div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="{{ 'sim_off' if state.simulation else 'sim_on' }}">
+      <button class="btn btn-soft w-100"><i class="bi bi-{{ 'pause' if state.simulation else 'play' }}-fill"></i> {{ 'Pause simulator' if state.simulation else 'Resume simulator' }}</button></form>
+  </div></div></div>
+  <div class="col-lg-4"><div class="card-x h-100"><div class="bd">
+    <div class="lbl muted fs-12 fw-600 ls-up mb-1">Manual tick</div>
+    <div class="fs-22 fw-700">One step</div>
+    <div class="muted fs-12 mb-3">Moves every price once in a single transaction; useful for testing order matching.</div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="tick"><button class="btn btn-primary w-100"><i class="bi bi-skip-forward-fill"></i> Run tick now</button></form>
+  </div></div></div>
+</div>
+<div class="card-x">
+  <div class="hd"><h3><i class="bi bi-list-columns"></i> Open order book</h3><span class="fs-11 muted">vw_order_book · sorted by distance to LTP</span></div>
+  {% if book %}
+  <div class="tbl-wrap"><table class="tbl compact">
+    <thead><tr><th>#</th><th>Investor</th><th>Order</th><th class="r">Qty</th><th class="r">Limit</th><th class="r">LTP</th><th class="r">Distance</th><th class="r">Value</th><th>Placed</th></tr></thead>
+    <tbody>{% for o in book %}<tr><td class="mono fs-12 muted">{{ o.order_id }}</td><td class="fs-12">{{ o.user_name }}</td><td>{{ side(o.order_side) }} <b>{{ o.symbol }}</b></td>
+      <td class="r num">{{ o.quantity }}</td><td class="r num">{{ o.limit_price|num }}</td><td class="r num" data-ltp="{{ o.stock_id }}">{{ o.current_price|num }}</td>
+      <td class="r num {{ 'up' if (o.distance_percent|abs) < 1 else '' }}">{{ o.distance_percent|pct }}</td><td class="r num">{{ o.order_value|inr }}</td><td class="fs-12 muted">{{ o.placed_at|dt }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty('list-columns', 'No pending orders') }}{% endif %}
+</div>
+{% endblock %}

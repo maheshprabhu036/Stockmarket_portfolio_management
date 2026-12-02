@@ -1,0 +1,20 @@
+{% extends "_admin.html" %}
+{% from "_macros.html" import status, side, empty %}
+{% block title %}Order book{% endblock %}
+{% block heading %}Order book{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>All orders</h1><p>{{ orders|length }} shown (latest 300)</p></div>
+  <form class="filter-bar" method="get">
+    <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Investor or symbol">
+    <select class="form-select form-select-sm" name="status"><option value="">Any status</option>{% for s in ('PENDING', 'EXECUTED', 'CANCELLED', 'REJECTED') %}<option {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}</select>
+    <button class="btn btn-primary btn-sm">Filter</button></form></div>
+<div class="card-x">
+  {% if orders %}<div class="tbl-wrap"><table class="tbl compact">
+    <thead><tr><th>#</th><th>Placed</th><th>Investor</th><th>Order</th><th class="r">Qty</th><th class="r">Limit</th><th class="r">Executed</th><th>Status</th><th>Reason</th></tr></thead>
+    <tbody>{% for o in orders %}<tr><td class="mono fs-12 muted">{{ o.order_id }}</td><td class="fs-12">{{ o.placed_at|dt }}</td>
+      <td class="fs-12">{{ o.user_name }}<div class="muted fs-11">{{ o.user_email }}</div></td><td>{{ side(o.order_side) }} {{ o.order_type }} <b>{{ o.symbol }}</b></td>
+      <td class="r num">{{ o.quantity }}</td><td class="r num">{{ (o.limit_price|num) if o.limit_price else '—' }}</td><td class="r num">{{ (o.executed_price|num) if o.executed_price else '—' }}</td>
+      <td>{{ status(o.status) }}</td><td class="fs-12 muted" style="max-width: 280px">{{ o.status_reason or '' }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty('receipt', 'No orders found') }}{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "_admin.html" %}
+{% from "_macros.html" import csrf, status, side %}
+{% block title %}{{ d.user.name }}{% endblock %}
+{% block heading %}User profile{% endblock %}
+{% block content %}
+{% set u = d.user %}
+<div class="crumbs"><a href="{{ url_for('admin.users') }}">Users</a> / {{ u.name }}</div>
+<div class="page-head">
+  <div class="d-flex align-items-center gap-3"><span class="avatar lg {{ 'admin' if u.role_name != 'USER' }}">{{ u.name|initials }}</span>
+    <div><h1>{{ u.name }}</h1><p>{{ u.email }} · {{ u.phone }} · joined {{ u.created_at|dt('%d %b %Y') }}</p>
+      <div class="mt-1"><span class="role-badge {{ u.role_name }}">{{ u.role_name }}</span> {{ status(u.account_status) }}
+        <span class="chip {{ 'up' if d.recon.status == 'BALANCED' else 'down' }}">Ledger {{ d.recon.status }}</span></div></div></div>
+  <div class="d-flex gap-2">
+    {% if u.locked_until %}<form method="post" action="{{ url_for('admin.user_unlock', user_id=u.user_id) }}">{{ csrf() }}<button class="btn btn-soft"><i class="bi bi-unlock"></i> Clear login lock</button></form>{% endif %}
+    {% if u.user_id != current_user.user_id and (u.role_name == 'USER' or (is_super_admin and u.role_name == 'ADMIN')) %}
+    <form method="post" action="{{ url_for('admin.user_status', user_id=u.user_id) }}" class="d-flex gap-2" data-confirm="Change account status?">
+      {{ csrf() }}<input type="hidden" name="next" value="{{ request.path }}">
+      <select class="form-select form-select-sm" name="status">{% for s in ('ACTIVE', 'SUSPENDED', 'CLOSED') %}<option {{ 'selected' if u.account_status == s }}>{{ s }}</option>{% endfor %}</select>
+      <input class="form-control form-control-sm" name="reason" placeholder="Reason (audit)" style="width: 160px">
+      <button class="btn btn-primary btn-sm">Update</button>
+    </form>{% endif %}
+  </div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-3 col-6"><div class="stat"><div class="lbl">Net worth</div><div class="val num">{{ u.net_worth|inr }}</div></div></div>
+  <div class="col-md-3 col-6"><div class="stat"><div class="lbl">Cash</div><div class="val num">{{ u.cash_balance|inr }}</div></div></div>
+  <div class="col-md-3 col-6"><div class="stat"><div class="lbl">Unrealised P&amp;L</div><div class="val num {{ u.unrealized_pnl|tone }}">{{ u.unrealized_pnl|signed }}</div></div></div>
+  <div class="col-md-3 col-6"><div class="stat"><div class="lbl">Realised P&amp;L</div><div class="val num {{ u.realized_pnl|tone }}">{{ u.realized_pnl|signed }}</div></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-xl-7">
+    <div class="card-x mb-3"><div class="hd"><h3><i class="bi bi-briefcase"></i> Holdings</h3></div>
+      <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>Stock</th><th class="r">Qty</th><th class="r">Avg</th><th class="r">LTP</th><th class="r">Value</th><th class="r">P&amp;L</th></tr></thead>
+        <tbody>{% for h in d.holdings %}<tr><td class="fw-600">{{ h.symbol }}</td><td class="r num">{{ h.total_quantity }}</td><td class="r num">{{ h.average_buy_price|num }}</td>
+          <td class="r num">{{ h.current_price|num }}</td><td class="r num">{{ h.current_value|num }}</td><td class="r num {{ h.profit_loss|tone }}">{{ h.profit_loss|signed(2, False) }}</td></tr>
+        {% else %}<tr><td colspan="6" class="muted text-center">No holdings</td></tr>{% endfor %}</tbody></table></div></div>
+    <div class="card-x mb-3"><div class="hd"><h3><i class="bi bi-receipt"></i> Orders</h3></div>
+      <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>#</th><th>Order</th><th class="r">Qty</th><th class="r">Price</th><th>Status</th><th>Placed</th></tr></thead>
+        <tbody>{% for o in d.orders %}<tr><td class="mono fs-12 muted">{{ o.order_id }}</td><td>{{ side(o.order_side) }} {{ o.order_type }} <b>{{ o.symbol }}</b></td><td class="r num">{{ o.quantity }}</td>
+          <td class="r num">{{ (o.executed_price or o.limit_price or 0)|num }}</td><td>{{ status(o.status) }}</td><td class="fs-12 muted">{{ o.placed_at|dt }}</td></tr>
+        {% else %}<tr><td colspan="6" class="muted text-center">No orders</td></tr>{% endfor %}</tbody></table></div></div>
+  </div>
+  <div class="col-xl-5">
+    {% if u.role_name == 'USER' %}
+    <div class="card-x mb-3"><div class="hd"><h3><i class="bi bi-cash-coin"></i> Fund adjustment</h3><span class="fs-11 muted">ledger type ADJUSTMENT</span></div>
+      <div class="bd"><form method="post" action="{{ url_for('admin.user_adjust', user_id=u.user_id) }}" class="row g-2" data-confirm="Post this adjustment to the ledger?">
+        {{ csrf() }}
+        <div class="col-4"><select class="form-select form-select-sm" name="direction"><option value="CREDIT">Credit</option><option value="DEBIT">Debit</option></select></div>
+        <div class="col-8"><input class="form-control form-control-sm num" name="amount" type="number" step="0.01" min="0.01" placeholder="₹ amount" required></div>
+        <div class="col-12"><input class="form-control form-control-sm" name="note" maxlength="200" placeholder="Reason, e.g. Diwali bonus credit"></div>
+        <div class="col-12"><button class="btn btn-primary btn-sm w-100">Post adjustment</button></div>
+      </form></div></div>
+    {% endif %}
+    <div class="card-x mb-3"><div class="hd"><h3><i class="bi bi-journal-text"></i> Ledger</h3></div>
+      <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>When</th><th>Type</th><th class="r">Amount</th><th class="r">Balance</th></tr></thead>
+        <tbody>{% for e in d.ledger %}<tr><td class="fs-12">{{ e.created_at|dt }}</td><td class="fs-12">{{ e.txn_type }}</td>
+          <td class="r num {{ 'up' if e.direction == 'CREDIT' else 'down' }}">{{ e.signed_amount|signed(2, False) }}</td><td class="r num">{{ e.running_balance|num }}</td></tr>
+        {% else %}<tr><td colspan="4" class="muted text-center">No entries</td></tr>{% endfor %}</tbody></table></div></div>
+    <div class="card-x"><div class="hd"><h3><i class="bi bi-fingerprint"></i> Sign-ins</h3></div>
+      <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>When</th><th>IP</th><th>Portal</th><th>Result</th></tr></thead>
+        <tbody>{% for l in d.logins %}<tr><td class="fs-12">{{ l.attempted_at|dt }}</td><td class="mono fs-12">{{ l.ip_address }}</td><td class="fs-12">{{ l.portal }}</td><td>{{ status(l.status) }}</td></tr>
+        {% else %}<tr><td colspan="4" class="muted text-center">None</td></tr>{% endfor %}</tbody></table></div></div>
+  </div>
+</div>
+{% endblock %}

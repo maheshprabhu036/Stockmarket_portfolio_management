@@ -1,0 +1,73 @@
+{% extends "_admin.html" %}
+{% block title %}Data model{% endblock %}
+{% block heading %}Data platform · Data model{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs">Data platform</div><h1>Data model</h1>
+    <p>Everything on this page is introspected live from the {{ stats.engine }} catalog ({{ 'information_schema' if stats.engine == 'MySQL' else 'sqlite_master + PRAGMA' }}).</p></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-soft" href="{{ url_for('dbms.sql_lab') }}"><i class="bi bi-terminal"></i> Query console</a>
+    <a class="btn btn-primary" href="{{ url_for('dbms.acid') }}"><i class="bi bi-activity"></i> Transaction health</a>
+  </div>
+</div>
+
+<div class="dbms-strip mb-3" style="grid-template-columns: repeat(auto-fit, minmax(108px, 1fr))">
+  {% for n, l in ((stats.tables, 'Tables'), (stats.rows, 'Rows'), (stats.columns, 'Columns'), (stats.foreign_keys, 'Foreign keys'), (stats.indexes, 'Indexes'), (stats.checks, 'CHECK constraints'), (stats.views, 'Views'), (stats.triggers, 'Triggers'), (stats.routines, 'Procs / functions')) %}
+  <div class="cell"><div class="n num">{{ n|num(0) }}</div><div class="l">{{ l }}</div></div>
+  {% endfor %}
+</div>
+
+<div class="card-x mb-3">
+  <div class="hd">
+    <h3><i class="bi bi-diagram-3"></i> Entity-relationship diagram <span class="chip">live from catalog</span></h3>
+    <div class="d-flex gap-2 align-items-center">
+      <div class="seg" id="erMode"><button class="active" data-mode="chen">ER Diagram</button><button data-mode="keys">Schema (Keys)</button><button data-mode="full">Schema (All)</button></div>
+      <div class="seg"><button data-zoom="-1"><i class="bi bi-zoom-out"></i></button><button data-zoom="0">100%</button><button data-zoom="1"><i class="bi bi-zoom-in"></i></button></div>
+    </div>
+  </div>
+  <div class="bd">
+    <div class="mermaid-wrap" id="erWrap"><div id="erCanvas" style="transform-origin: 0 0"><div class="muted p-4">Rendering diagram…</div></div></div>
+    <div id="erLegendChen" class="d-flex gap-4 fs-12 muted mt-2 flex-wrap">
+      <span>▬ <b>Rectangle</b> = Entity</span>
+      <span>◇ <b>Diamond</b> = Relationship</span>
+      <span>○ <b>Oval</b> = Attribute</span>
+      <span><b><u>Underlined</u></b> = Primary Key</span>
+      <span style="border-bottom: 1px dashed"><b>Dashed</b> = Derived Attribute</span>
+      <span><b>Double line</b> = Total participation</span>
+      <span><b>Single line</b> = Partial participation</span>
+    </div>
+    <div id="erLegendSchema" class="d-flex gap-4 fs-12 muted mt-2 flex-wrap" style="display:none">
+      <span><b class="text-warn">PK</b> primary key</span><span><b class="text-accent">FK</b> foreign key</span><span><b style="color: var(--violet)">UK</b> unique</span>
+      <span><code>||--o{</code> one-to-many</span><span><code>||--o|</code> one-to-one (FK with UNIQUE, e.g. Orders → Transactions)</span>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-7"><div class="card-x">
+    <div class="hd"><h3><i class="bi bi-table"></i> Relations</h3><span class="fs-11 muted">{{ stats.size_kb }} KB on disk · {{ stats.engine }} {{ stats.version }}</span></div>
+    <div class="tbl-wrap"><table class="tbl compact">
+      <thead><tr><th>Table</th><th class="r">Rows</th><th class="r">Cols</th><th>Primary key</th><th>References</th><th class="r">Idx</th></tr></thead>
+      <tbody>{% for t in schema %}<tr>
+        <td><a class="fw-600 mono fs-12" href="{{ url_for('dbms.schema', table=t.name) }}">{{ t.name }}</a></td>
+        <td class="r num">{{ t.rows|num(0) }}</td><td class="r num">{{ t.columns|length }}</td>
+        <td class="mono fs-11">{{ t.columns|selectattr('pk')|map(attribute='name')|join(', ') }}</td>
+        <td class="fs-11">{% for fk in t.foreign_keys %}<span class="chip accent me-1 mb-1">{{ fk.column }} → {{ fk.ref_table }}</span>{% else %}<span class="muted">—</span>{% endfor %}</td>
+        <td class="r num">{{ t.indexes|length }}</td></tr>{% endfor %}</tbody></table></div>
+  </div></div>
+  <div class="col-xl-5">
+    <div class="card-x"><div class="hd"><h3><i class="bi bi-link-45deg"></i> Referential actions</h3></div><div class="bd fs-12">
+      <div class="mb-1"><span class="chip down">RESTRICT</span> Trades, orders, ledger, portfolio → Users/Stocks (history can't be orphaned)</div>
+      <div class="mb-1"><span class="chip up">CASCADE</span> Portfolio (user), Alerts, Price history → parent</div>
+      <div><span class="chip warn">SET NULL</span> Audit_Log actor/target, Users.role_assigned_by (self-FK)</div>
+    </div></div>
+  </div>
+</div>
+<script id="erData" type="application/json">{{ {'keys': er_keys, 'full': er_full}|tojson }}</script>
+<script id="chenData" type="application/json">{{ chen_er|safe }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script src="{{ url_for('static', filename='js/dbms.js') }}"></script>
+<script>DBMS.initER();</script>
+{% endblock %}

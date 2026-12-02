@@ -1,0 +1,31 @@
+{% extends "_admin.html" %}
+{% block title %}Transaction health{% endblock %}
+{% block heading %}Data platform · Transaction health{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{{ url_for('dbms.overview') }}">Data platform</a> / Transaction health</div><h1>Transaction health</h1>
+  <p>Synthetic checks that exercise the order engine's safety guarantees against the live database. Each check runs inside a transaction that is rolled back, so no customer data changes.</p></div>
+  <button class="btn btn-primary" id="runAll"><i class="bi bi-play-fill"></i> Run all checks</button></div>
+<div class="row g-3 mb-3">
+  {% for key, icon, title, text in (
+    ('atomicity', 'arrow-counterclockwise', 'Rollback on failure', 'A failed step undoes every earlier write in the same order.'),
+    ('consistency', 'shield-check', 'Balance guards', 'Negative wallet balances are refused by the database.'),
+    ('isolation', 'lock', 'Lock contention', 'A second session must wait while an account is locked.'),
+    ('durability', 'hdd', 'Commit durability', 'Write-ahead logging settings that make commits crash-safe.'),
+    ('savepoint', 'bookmark', 'Partial rollback', 'Rejected fills roll back to a savepoint, keeping the order record.'),
+    ('immutability', 'file-lock', 'Audit log protection', 'Attempts to delete audit records are blocked.'),
+  ) %}
+  <div class="col-xl-2 col-md-4 col-6">
+    <div class="card-x acid-card h-100 p-3" data-demo="{{ key }}" tabindex="0">
+      <div class="acid-letter mb-2"><i class="bi bi-{{ icon }}" style="font-size: 17px"></i></div>
+      <div class="fw-700">{{ title }}</div><div class="fs-12 muted">{{ text }}</div>
+      <div class="mt-2" data-badge></div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<div id="demoOut"><div class="card-x"><div class="empty"><i class="bi bi-activity"></i><h4>No checks run yet</h4><p>Select a check, or run all of them, to see the statement-level trace.</p></div></div></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dbms.js') }}"></script>
+<script>DBMS.initACID("{{ url_for('dbms.acid_run', demo='__D__') }}");</script>
+{% endblock %}

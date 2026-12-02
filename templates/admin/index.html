@@ -1,143 +1,57 @@
-{% extends "base.html" %}
-
-{% block title %}Admin Dashboard - StockPulse{% endblock %}
-{% block page_title %}System Administration Dashboard{% endblock %}
-
+{% extends "_admin.html" %}
+{% from "_macros.html" import side, status %}
+{% block title %}Admin dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
 {% block content %}
-<div class="container-fluid p-0">
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-        <div>
-            <h4 class="fw-bold text-white mb-1">
-                <i class="bi bi-speedometer2 text-warning me-2"></i>System Oversight
-            </h4>
-            <p class="text-secondary small mb-0">Authenticated as: <strong class="text-warning">{{ session.get('user_name') }}</strong> ({{ user_role }})</p>
-        </div>
-        <div class="d-flex gap-2">
-            {% if is_super_admin %}
-            <a href="{{ url_for('admin.admin_management') }}" class="btn btn-warning btn-sm fw-semibold text-dark">
-                <i class="bi bi-shield-check me-1"></i> Admin Management
-            </a>
-            {% endif %}
-            <a href="{{ url_for('admin.stocks') }}" class="btn btn-outline-warning btn-sm">
-                <i class="bi bi-database me-1"></i> Manage Stocks
-            </a>
-            <a href="{{ url_for('admin.users') }}" class="btn btn-outline-info btn-sm">
-                <i class="bi bi-people me-1"></i> User Accounts
-            </a>
-        </div>
-    </div>
-
-    <!-- 6 Key Administrative Metric Cards -->
-    <div class="row g-3 mb-4">
-        <div class="col-sm-6 col-xl-2">
-            <div class="card-custom stat-card">
-                <span class="text-secondary small text-uppercase fw-semibold d-block mb-1">Total Users</span>
-                <h3 class="fw-bold text-white mb-0">{{ metrics.total_users }}</h3>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-2">
-            <div class="card-custom stat-card">
-                <span class="text-secondary small text-uppercase fw-semibold d-block mb-1">Listed Equities</span>
-                <h3 class="fw-bold text-white mb-0">{{ metrics.total_stocks }}</h3>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-2">
-            <div class="card-custom stat-card">
-                <span class="text-secondary small text-uppercase fw-semibold d-block mb-1">Total Admins</span>
-                <h3 class="fw-bold text-warning mb-0">{{ metrics.total_admins }}</h3>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-2">
-            <div class="card-custom stat-card">
-                <span class="text-secondary small text-uppercase fw-semibold d-block mb-1">Total Orders</span>
-                <h3 class="fw-bold text-white mb-0">{{ metrics.total_transactions }}</h3>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-2">
-            <div class="card-custom stat-card">
-                <span class="text-secondary small text-uppercase fw-semibold d-block mb-1">BUY Orders</span>
-                <h3 class="fw-bold text-success mb-0">{{ metrics.total_buy_transactions }}</h3>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-2">
-            <div class="card-custom stat-card">
-                <span class="text-secondary small text-uppercase fw-semibold d-block mb-1">SELL Orders</span>
-                <h3 class="fw-bold text-danger mb-0">{{ metrics.total_sell_transactions }}</h3>
-            </div>
-        </div>
-    </div>
-
-    <!-- Tables Row: Recent Transactions & Recent User Registrations -->
-    <div class="row g-4">
-        <!-- Recent Platform Orders -->
-        <div class="col-lg-7">
-            <div class="card-custom p-4">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h6 class="fw-bold text-white mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Latest System Transactions</h6>
-                    <a href="{{ url_for('admin.transactions') }}" class="small text-info text-decoration-none">View All <i class="bi bi-chevron-right"></i></a>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-custom mb-0">
-                        <thead>
-                            <tr>
-                                <th>Tx ID</th>
-                                <th>Investor</th>
-                                <th>Stock</th>
-                                <th>Type</th>
-                                <th>Qty</th>
-                                <th>Total</th>
-                                <th>Date</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for tx in metrics.recent_transactions %}
-                            <tr>
-                                <td class="text-secondary">#{{ tx.transaction_id }}</td>
-                                <td><small class="text-white">{{ tx.user_name }}</small></td>
-                                <td><strong class="text-white">{{ tx.symbol }}</strong></td>
-                                <td>
-                                    <span class="badge {% if tx.transaction_type == 'BUY' %}bg-success{% else %}bg-danger{% endif %}">
-                                        {{ tx.transaction_type }}
-                                    </span>
-                                </td>
-                                <td>{{ tx.quantity }}</td>
-                                <td class="fw-bold text-white">₹{{ "{:,.0f}".format(tx.total_amount) }}</td>
-                                <td><small class="text-secondary">{{ tx.transaction_date }}</small></td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <!-- Recent Registered Users -->
-        <div class="col-lg-5">
-            <div class="card-custom p-4">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h6 class="fw-bold text-white mb-0"><i class="bi bi-people text-info me-2"></i>Recent User Registrations</h6>
-                    <a href="{{ url_for('admin.users') }}" class="small text-info text-decoration-none">Manage Users <i class="bi bi-chevron-right"></i></a>
-                </div>
-                <div class="list-group list-group-flush bg-transparent">
-                    {% for u in metrics.recent_users %}
-                    <div class="list-group-item bg-transparent border-secondary text-white px-0 py-2">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <strong class="d-block">{{ u.name }}</strong>
-                                <small class="text-secondary">{{ u.email }}</small>
-                            </div>
-                            <div class="text-end">
-                                <span class="badge {% if u.role_name == 'SUPER_ADMIN' %}bg-danger{% elif u.role_name == 'ADMIN' %}bg-warning text-dark{% else %}bg-secondary{% endif %} mb-1">
-                                    {{ u.role_name }}
-                                </span>
-                                <small class="text-secondary d-block">{{ str(u.created_at)[:10] }}</small>
-                            </div>
-                        </div>
-                    </div>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-    </div>
+{% set m = metrics %}
+<div class="page-head">
+  <div><h1>Platform overview</h1><p>Signed in as {{ current_user.name }} · all figures are live SQL aggregates</p></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-soft" href="{{ url_for('dbms.overview') }}"><i class="bi bi-diagram-3"></i> Data platform</a>
+    <a class="btn btn-primary" href="{{ url_for('admin.market') }}"><i class="bi bi-broadcast"></i> Market control</a>
+  </div>
 </div>
+
+<div class="row g-3 mb-3">
+  <div class="col-xl-3 col-md-6"><div class="stat"><div class="lbl">Assets under management</div><div class="val num">₹{{ m.aum|compact }}</div><div class="sub">cash {{ m.total_cash|compact }} + holdings {{ m.holdings_value|compact }}</div></div></div>
+  <div class="col-xl-3 col-md-6"><div class="stat"><div class="lbl">Investors</div><div class="val">{{ m.investors }}</div><div class="sub">{{ m.active_accounts }} active · {{ m.inactive_accounts }} suspended/closed</div></div></div>
+  <div class="col-xl-3 col-md-6"><div class="stat"><div class="lbl">Total turnover</div><div class="val num">₹{{ m.total_turnover|compact }}</div><div class="sub">{{ m.total_trades }} trades · ₹{{ m.total_brokerage|num }} brokerage</div></div></div>
+  <div class="col-xl-3 col-md-6"><div class="stat"><div class="lbl">Today</div><div class="val">{{ m.trades_today }} <span class="fs-13 muted fw-normal">trades</span></div><div class="sub">₹{{ m.turnover_today|compact }} turnover · {{ m.pending_orders }} open orders</div></div></div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-xl-3 col-md-6"><div class="stat"><div class="lbl">Listed stocks</div><div class="val">{{ m.listed_stocks }}</div></div></div>
+  <div class="col-xl-3 col-md-6"><div class="stat"><div class="lbl">Administrators</div><div class="val">{{ m.admins }}</div></div></div>
+  <div class="col-xl-3 col-md-6"><div class="stat"><div class="lbl">Failed sign-ins (24 h)</div><div class="val {{ 'down' if m.failed_logins_24h else '' }}">{{ m.failed_logins_24h }}</div><div class="sub">{{ m.locked_accounts }} account(s) locked</div></div></div>
+  <div class="col-xl-3 col-md-6"><div class="stat"><div class="lbl">Audit entries</div><div class="val">{{ m.audit_entries }}</div><div class="sub">append-only (trigger-protected)</div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-xl-8"><div class="card-x h-100"><div class="hd"><h3><i class="bi bi-bar-chart"></i> Daily turnover</h3><span class="fs-11 muted">vw_daily_transaction_summary</span></div>
+    <div class="bd" style="height: 290px"><canvas id="turnoverChart"></canvas></div></div></div>
+  <div class="col-xl-4"><div class="card-x h-100"><div class="hd"><h3><i class="bi bi-pie-chart"></i> Holdings by sector</h3></div>
+    <div class="bd" style="height: 290px"><canvas id="sectorAum"></canvas></div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-5"><div class="card-x h-100"><div class="hd"><h3><i class="bi bi-trophy"></i> Most traded stocks</h3></div>
+    <div class="bd" style="height: 280px"><canvas id="topStocks"></canvas></div></div></div>
+  <div class="col-xl-7"><div class="card-x h-100"><div class="hd"><h3><i class="bi bi-activity"></i> Latest trades</h3><a class="fs-12" href="{{ url_for('admin.transactions') }}">All →</a></div>
+    <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>#</th><th>Investor</th><th>Trade</th><th class="r">Value</th><th>When</th></tr></thead>
+      <tbody>{% for t in activity.trades %}<tr><td class="mono fs-12 muted">{{ t.transaction_id }}</td><td class="fs-12">{{ t.user_name }}</td>
+        <td>{{ side(t.transaction_type) }} <b class="ms-1">{{ t.quantity }} {{ t.symbol }}</b> <span class="muted fs-12">@ {{ t.price|num }}</span></td>
+        <td class="r num">{{ t.total_amount|inr }}</td><td class="fs-12 muted">{{ t.transaction_date|dt('%d %b') }} {{ t.transaction_time[:5] }}</td></tr>{% endfor %}</tbody></table></div>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  {% set t = charts.turnover %}
+  SPCharts.bars(document.getElementById('turnoverChart'), {{ t|map(attribute='transaction_date')|list|tojson }},
+    [{label: 'Buy', data: {{ t|map(attribute='buy')|list|tojson }}, color: '#1A56C4'}, {label: 'Sell', data: {{ t|map(attribute='sell')|list|tojson }}, color: '#C42A3B'}], {stacked: true});
+  SPCharts.donut(document.getElementById('sectorAum'), {{ charts.sector_aum|map(attribute='sector')|list|tojson }}, {{ charts.sector_aum|map(attribute='value')|list|tojson }}, {legend: 'bottom'});
+  SPCharts.bars(document.getElementById('topStocks'), {{ charts.top_stocks|map(attribute='symbol')|list|tojson }},
+    [{label: 'Turnover', data: {{ charts.top_stocks|map(attribute='turnover')|list|tojson }}, color: '#0E7C86'}], {horizontal: true});
+</script>
 {% endblock %}

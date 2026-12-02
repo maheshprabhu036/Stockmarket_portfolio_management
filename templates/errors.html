@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} {{ title }}{% endblock %}
+{% block body_class %}no-live{% endblock %}
+{% block body %}
+<div class="d-flex align-items-center justify-content-center" style="min-height: 100vh; padding: 24px">
+  <div class="text-center" style="max-width: 460px">
+    <a href="{{ url_for('landing') }}" class="brand justify-content-center mb-4"><span class="brand-mark"><i class="bi bi-activity"></i></span><span>StockPulse</span></a>
+    <div class="mono fw-700" style="font-size: 72px; line-height: 1; color: var(--text)">{{ code }}</div>
+    <h1 class="fs-22 fw-700 mt-2">{{ title }}</h1>
+    <p class="muted">{{ message }}</p>
+    <div class="d-flex gap-2 justify-content-center mt-3">
+      <a href="javascript:history.back()" class="btn btn-soft">Go back</a>
+      <a href="{{ url_for('landing') }}" class="btn btn-primary">Home</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

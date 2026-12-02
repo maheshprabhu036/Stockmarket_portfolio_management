@@ -1,238 +1,57 @@
-{% extends "base.html" %}
-
-{% block title %}Reports & Statement Center - StockPulse{% endblock %}
-{% block page_title %}Financial Reports & Statements{% endblock %}
-
+{% extends "_investor.html" %}
+{% from "_macros.html" import empty %}
+{% block title %}Reports{% endblock %}
 {% block content %}
-<div class="container-fluid p-0">
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-        <div>
-            <h4 class="fw-bold text-white mb-1"><i class="bi bi-file-earmark-text text-primary me-2"></i>Financial Reports</h4>
-            <p class="text-secondary small mb-0">Generate, filter, and export portfolio records and transaction statements.</p>
-        </div>
-        <div class="d-flex gap-2">
-            <a href="{{ url_for('reports.export_csv', type=report_type, start_date=start_date, end_date=end_date, stock_id=stock_id) }}" class="btn btn-success btn-sm">
-                <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
-            </a>
-            <a href="{{ url_for('reports.printable', type=report_type, start_date=start_date, end_date=end_date, stock_id=stock_id) }}" target="_blank" class="btn btn-outline-light btn-sm">
-                <i class="bi bi-printer me-1"></i> Print Statement
-            </a>
-        </div>
-    </div>
+{% set qs = {'type': report_type, 'start_date': start_date, 'end_date': end_date, 'stock_id': stock_id} %}
+<div class="page-head">
+  <div><h1>Reports & statements</h1><p>Generated live with SQL joins, aggregates and views. Export to CSV or print to PDF.</p></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-soft" href="{{ url_for('reports.export_csv', **qs) }}"><i class="bi bi-filetype-csv"></i> Download CSV</a>
+    <a class="btn btn-primary" target="_blank" rel="noopener" href="{{ url_for('reports.printable', **qs) }}"><i class="bi bi-printer"></i> Print / PDF</a>
+  </div>
+</div>
+<div class="d-flex gap-2 flex-wrap mb-3">
+  {% for key, label in report_types.items() %}
+  <a href="{{ url_for('reports.index', type=key) }}" class="btn btn-soft btn-sm {{ 'active' if key == report_type }}">{{ label }}</a>
+  {% endfor %}
+  <a href="{{ url_for('transactions.index') }}" class="btn btn-ghost btn-sm"><i class="bi bi-clock-history"></i> Trade book</a>
+</div>
+<div class="card-x mb-3"><div class="bd">
+  <form class="row g-2 align-items-end" method="get">
+    <input type="hidden" name="type" value="{{ report_type }}">
+    <div class="col-md-4"><label class="form-label">Stock</label>
+      <select class="form-select form-select-sm" name="stock_id"><option value="">All stocks</option>
+        {% for s in stocks %}<option value="{{ s.stock_id }}" {{ 'selected' if stock_id == s.stock_id }}>{{ s.symbol }} — {{ s.company_name }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label">From</label><input class="form-control form-control-sm" type="date" name="start_date" value="{{ start_date or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">To</label><input class="form-control form-control-sm" type="date" name="end_date" value="{{ end_date or '' }}"></div>
+    <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">Apply</button></div>
+  </form>
+</div></div>
 
-    <!-- 6 Report Selection Tabs -->
-    <div class="card-custom p-3 mb-4">
-        <label class="form-label text-secondary small mb-2 fw-semibold">Report Categories (6 Standard Statements)</label>
-        <div class="d-flex flex-wrap gap-2 mb-3 pb-3 border-bottom border-secondary">
-            {% set report_types = [
-                ('all_transactions', '1. Complete Transactions', 'bi-receipt'),
-                ('buy_transactions', '2. BUY Transactions', 'bi-bag-plus'),
-                ('sell_transactions', '3. SELL Transactions', 'bi-cash'),
-                ('portfolio_holdings', '4. Portfolio Holdings', 'bi-briefcase'),
-                ('profit_loss', '5. Profit and Loss', 'bi-graph-up-arrow'),
-                ('stock_wise_investment', '6. Stock-Wise Investment', 'bi-pie-chart')
-            ] %}
-            {% for rtype, rlabel, ricon in report_types %}
-            <a href="{{ url_for('reports.index', type=rtype, stock_id=stock_id, start_date=start_date, end_date=end_date) }}" 
-               class="btn btn-sm {% if report_type == rtype %}btn-primary{% else %}btn-outline-secondary{% endif %}">
-                <i class="bi {{ ricon }} me-1"></i> {{ rlabel }}
-            </a>
-            {% endfor %}
-        </div>
-
-        <!-- Filter Form -->
-        <form method="GET" action="{{ url_for('reports.index') }}" class="row g-2 align-items-end">
-            <input type="hidden" name="type" value="{{ report_type }}">
-            <div class="col-md-3">
-                <label class="form-label text-secondary small mb-1">Filter by Stock</label>
-                <select name="stock_id" class="form-select form-select-sm">
-                    <option value="">All Equities</option>
-                    {% for s in stocks %}
-                    <option value="{{ s.stock_id }}" {% if stock_id == s.stock_id %}selected{% endif %}>
-                        {{ s.symbol }} — {{ s.company_name }}
-                    </option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label text-secondary small mb-1">From Date</label>
-                <input type="date" name="start_date" class="form-control form-control-sm" value="{{ start_date or '' }}">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label text-secondary small mb-1">To Date</label>
-                <input type="date" name="end_date" class="form-control form-control-sm" value="{{ end_date or '' }}">
-            </div>
-            <div class="col-md-3 d-flex gap-2">
-                <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-filter me-1"></i> Apply Filter</button>
-                {% if stock_id or start_date or end_date %}
-                <a href="{{ url_for('reports.index', type=report_type) }}" class="btn btn-outline-secondary btn-sm">Reset</a>
-                {% endif %}
-            </div>
-        </form>
-    </div>
-
-    <!-- Active Report Summary Header -->
-    <div class="card-custom p-4 mb-4">
-        <div class="row align-items-center">
-            <div class="col-md-6">
-                <h5 class="fw-bold text-white mb-1">{{ report.title }}</h5>
-                <p class="text-secondary small mb-0">
-                    Showing <strong class="text-white">{{ report.count }}</strong> record(s)
-                    {% if start_date %} from {{ start_date }}{% endif %}
-                    {% if end_date %} to {{ end_date }}{% endif %}
-                </p>
-            </div>
-            <div class="col-md-6">
-                <div class="row g-2 text-center">
-                    <div class="col-4">
-                        <small class="text-secondary d-block">Portfolio Value</small>
-                        <strong class="text-white">₹{{ "{:,.0f}".format(report.summary.total_current_value) }}</strong>
-                    </div>
-                    <div class="col-4">
-                        <small class="text-secondary d-block">Invested Cost</small>
-                        <strong class="text-white">₹{{ "{:,.0f}".format(report.summary.total_invested) }}</strong>
-                    </div>
-                    <div class="col-4">
-                        <small class="text-secondary d-block">Net Return</small>
-                        <strong class="{% if report.summary.total_pnl >= 0 %}profit-text{% else %}loss-text{% endif %}">
-                            {% if report.summary.total_pnl >= 0 %}+{% endif %}₹{{ "{:,.0f}".format(report.summary.total_pnl) }}
-                        </strong>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Report Data Table -->
-    <div class="card-custom p-0 overflow-hidden">
-        {% if report.records %}
-        <div class="table-responsive">
-            <table class="table table-custom mb-0">
-                {% if report_type in ['all_transactions', 'buy_transactions', 'sell_transactions'] %}
-                <thead>
-                    <tr>
-                        <th>Tx ID</th>
-                        <th>Execution Date</th>
-                        <th>Time</th>
-                        <th>Stock Symbol</th>
-                        <th>Company Name</th>
-                        <th>Type</th>
-                        <th>Units</th>
-                        <th>Price (₹)</th>
-                        <th>Total Amount (₹)</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for r in report.records %}
-                    <tr>
-                        <td class="text-secondary">#{{ r.transaction_id }}</td>
-                        <td>{{ r.transaction_date }}</td>
-                        <td><small class="text-secondary">{{ r.transaction_time }}</small></td>
-                        <td><strong class="text-white">{{ r.symbol }}</strong></td>
-                        <td><small class="text-secondary">{{ r.company_name }}</small></td>
-                        <td>
-                            <span class="badge {% if r.transaction_type == 'BUY' %}bg-success{% else %}bg-danger{% endif %} px-2 py-1">
-                                {{ r.transaction_type }}
-                            </span>
-                        </td>
-                        <td>{{ r.quantity }}</td>
-                        <td>₹{{ "{:,.2f}".format(r.price) }}</td>
-                        <td class="fw-bold text-white">₹{{ "{:,.2f}".format(r.total_amount) }}</td>
-                        <td><span class="badge bg-secondary text-success">{{ r.transaction_status }}</span></td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-
-                {% elif report_type in ['portfolio_holdings', 'profit_loss'] %}
-                <thead>
-                    <tr>
-                        <th>Symbol</th>
-                        <th>Company</th>
-                        <th>Sector</th>
-                        <th>Units Held</th>
-                        <th>Avg Cost (₹)</th>
-                        <th>Market Price (₹)</th>
-                        <th>Invested (₹)</th>
-                        <th>Valuation (₹)</th>
-                        <th>Profit / Loss (₹)</th>
-                        <th>Return (%)</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for r in report.records %}
-                    <tr>
-                        <td><strong class="text-white">{{ r.symbol }}</strong></td>
-                        <td><small class="text-secondary">{{ r.company_name }}</small></td>
-                        <td><span class="badge bg-secondary bg-opacity-25 text-info border border-secondary">{{ r.sector }}</span></td>
-                        <td>{{ r.total_quantity }}</td>
-                        <td>₹{{ "{:,.2f}".format(r.average_buy_price) }}</td>
-                        <td>₹{{ "{:,.2f}".format(r.current_price) }}</td>
-                        <td>₹{{ "{:,.2f}".format(r.total_investment) }}</td>
-                        <td class="fw-bold text-white">₹{{ "{:,.2f}".format(r.current_value) }}</td>
-                        <td>
-                            <span class="{% if r.profit_loss >= 0 %}profit-text{% else %}loss-text{% endif %} fw-semibold">
-                                {% if r.profit_loss >= 0 %}+{% endif %}₹{{ "{:,.2f}".format(r.profit_loss) }}
-                            </span>
-                        </td>
-                        <td>
-                            <span class="{% if r.profit_loss_percent >= 0 %}profit-badge{% else %}loss-badge{% endif %}">
-                                {{ r.profit_loss_percent }}%
-                            </span>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-
-                {% elif report_type == 'stock_wise_investment' %}
-                <thead>
-                    <tr>
-                        <th>Symbol</th>
-                        <th>Company</th>
-                        <th>Sector</th>
-                        <th>Units Held</th>
-                        <th>Avg Cost Price</th>
-                        <th>Market Price</th>
-                        <th>Total Invested (₹)</th>
-                        <th>Current Valuation (₹)</th>
-                        <th>Unrealized P&L (₹)</th>
-                        <th>Return Rate (%)</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for r in report.records %}
-                    <tr>
-                        <td><strong class="text-white">{{ r.symbol }}</strong></td>
-                        <td><small class="text-secondary">{{ r.company_name }}</small></td>
-                        <td><span class="badge bg-secondary bg-opacity-25 text-info border border-secondary">{{ r.sector }}</span></td>
-                        <td>{{ r.total_quantity }}</td>
-                        <td>₹{{ "{:,.2f}".format(r.average_buy_price) }}</td>
-                        <td>₹{{ "{:,.2f}".format(r.current_price) }}</td>
-                        <td class="fw-bold text-white">₹{{ "{:,.2f}".format(r.total_investment) }}</td>
-                        <td class="fw-bold text-white">₹{{ "{:,.2f}".format(r.current_value) }}</td>
-                        <td>
-                            <span class="{% if r.unrealized_pnl >= 0 %}profit-text{% else %}loss-text{% endif %} fw-semibold">
-                                {% if r.unrealized_pnl >= 0 %}+{% endif %}₹{{ "{:,.2f}".format(r.unrealized_pnl) }}
-                            </span>
-                        </td>
-                        <td>
-                            <span class="{% if r.return_percentage >= 0 %}profit-badge{% else %}loss-badge{% endif %}">
-                                {{ r.return_percentage }}%
-                            </span>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-                {% endif %}
-            </table>
-        </div>
-        {% else %}
-        <div class="text-center py-5 text-secondary">
-            <i class="bi bi-file-earmark-x fs-1 d-block mb-3 text-muted"></i>
-            <h6>No records match the selected report criteria</h6>
-            <p class="small text-secondary mb-0">Adjust the date range or stock filter to view historical records.</p>
-        </div>
-        {% endif %}
-    </div>
+<div class="card-x">
+  <div class="hd"><h3><i class="bi bi-file-earmark-bar-graph"></i> {{ report.title }}</h3><span class="chip">{{ report.count }} rows</span></div>
+  {% if report.extra %}
+  <div class="d-flex gap-4 px-3 py-2 border-bottom fs-12 flex-wrap" style="border-color: var(--border) !important">
+    {% for k, v in report.extra.items() %}<span class="muted">{{ k|capitalize }}: <b class="num {{ v|tone if k in ('realized', 'unrealized') else '' }}" style="color: var(--text)">{{ v|inr }}</b></span>{% endfor %}
+  </div>
+  {% endif %}
+  {% if report.records %}
+  <div class="tbl-wrap"><table class="tbl compact">
+    <thead><tr>{% for key, label in columns %}<th class="{{ 'r' if key not in ('symbol', 'company_name', 'sector', 'transaction_type', 'transaction_date', 'transaction_time', 'txn_type', 'description', 'direction', 'created_at') }}">{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in report.records %}<tr>
+      {% for key, label in columns %}
+        {% set v = r[key] %}
+        {% if key in ('symbol',) %}<td class="fw-600">{{ v }}</td>
+        {% elif key in ('company_name', 'sector', 'description', 'transaction_time') %}<td class="fs-12">{{ v if v is not none else '' }}</td>
+        {% elif key == 'transaction_type' %}<td><span class="side-tag {{ v }}">{{ v }}</span></td>
+        {% elif key in ('txn_type', 'direction') %}<td class="fs-12">{{ v }}</td>
+        {% elif key in ('transaction_date', 'created_at') %}<td class="fs-12">{{ v|dt }}</td>
+        {% elif key in ('transaction_id', 'order_id', 'fund_txn_id', 'quantity', 'total_quantity', 'open_quantity') %}<td class="r num">{{ v if v is not none else '—' }}</td>
+        {% elif key in ('profit_loss', 'realized_pnl', 'unrealized_pnl', 'total_pnl', 'day_pnl') %}<td class="r num {{ (v or 0)|tone }}">{{ (v|signed(2, False)) if v is not none else '—' }}</td>
+        {% elif key in ('profit_loss_percent', 'weight_percent') %}<td class="r num {{ ((v or 0)|tone) if key == 'profit_loss_percent' else '' }}">{{ v|pct if key == 'profit_loss_percent' else ('%.2f%%'|format(v or 0)) }}</td>
+        {% else %}<td class="r num">{{ v|num if v is not none else '—' }}</td>{% endif %}
+      {% endfor %}
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty('file-earmark', 'No data for this report', 'Adjust the filters or place some trades.') }}{% endif %}
 </div>
 {% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block body %}
+{% set ep = request.endpoint or '' %}
+{% set ms = market_status() %}
+<div class="admin-shell">
+  <aside class="admin-side">
+    <a href="{{ url_for('admin.dashboard') }}" class="brand"><span class="brand-mark"><i class="bi bi-activity"></i></span>
+      <span>StockPulse<small>ADMIN CONSOLE</small></span></a>
+    <div class="side-group">
+      <div class="side-label">Overview</div>
+      <a class="side-link {{ 'active' if ep == 'admin.dashboard' }}" href="{{ url_for('admin.dashboard') }}"><i class="bi bi-speedometer2"></i> Dashboard</a>
+      <a class="side-link {{ 'active' if ep == 'admin.market' }}" href="{{ url_for('admin.market') }}"><i class="bi bi-broadcast"></i> Market control</a>
+    </div>
+    <div class="side-group">
+      <div class="side-label">Operations</div>
+      <a class="side-link {{ 'active' if ep.startswith('admin.user') }}" href="{{ url_for('admin.users') }}"><i class="bi bi-people"></i> Investors & users</a>
+      <a class="side-link {{ 'active' if ep == 'admin.stocks' }}" href="{{ url_for('admin.stocks') }}"><i class="bi bi-buildings"></i> Listings & prices</a>
+      <a class="side-link {{ 'active' if ep == 'admin.orders' }}" href="{{ url_for('admin.orders') }}"><i class="bi bi-receipt"></i> Order book</a>
+      <a class="side-link {{ 'active' if ep == 'admin.transactions' }}" href="{{ url_for('admin.transactions') }}"><i class="bi bi-arrow-left-right"></i> Trade book</a>
+    </div>
+    <div class="side-group">
+      <div class="side-label">Compliance</div>
+      <a class="side-link {{ 'active' if ep == 'admin.audit_logs' }}" href="{{ url_for('admin.audit_logs') }}"><i class="bi bi-journal-text"></i> Audit trail</a>
+      <a class="side-link {{ 'active' if ep == 'admin.security' }}" href="{{ url_for('admin.security') }}"><i class="bi bi-fingerprint"></i> Login security</a>
+      {% if is_super_admin %}<a class="side-link {{ 'active' if ep == 'admin.admin_management' }}" href="{{ url_for('admin.admin_management') }}"><i class="bi bi-person-gear"></i> Administrators</a>{% endif %}
+    </div>
+    <div class="side-group">
+      <div class="side-label">Diagram</div>
+      <a class="side-link {{ 'active' if ep in ('dbms.diagram', 'diagram_view') }}" href="{{ url_for('dbms.diagram') }}"><i class="bi bi-bezier2"></i> Interactive ER diagram</a>
+    </div>
+    <div class="side-group">
+      <div class="side-label">Data platform</div>
+      <a class="side-link {{ 'active' if ep == 'dbms.overview' }}" href="{{ url_for('dbms.overview') }}"><i class="bi bi-diagram-3"></i> Data model</a>
+      <a class="side-link {{ 'active' if ep == 'dbms.schema' }}" href="{{ url_for('dbms.schema') }}"><i class="bi bi-table"></i> Schema browser</a>
+      <a class="side-link {{ 'active' if ep == 'dbms.objects' }}" href="{{ url_for('dbms.objects') }}"><i class="bi bi-boxes"></i> Database objects</a>
+      <a class="side-link {{ 'active' if ep == 'dbms.sql_lab' }}" href="{{ url_for('dbms.sql_lab') }}"><i class="bi bi-terminal"></i> Query console</a>
+      <a class="side-link {{ 'active' if ep == 'dbms.integrity' }}" href="{{ url_for('dbms.integrity') }}"><i class="bi bi-check2-square"></i> Data integrity</a>
+      <a class="side-link {{ 'active' if ep == 'dbms.acid' }}" href="{{ url_for('dbms.acid') }}"><i class="bi bi-activity"></i> Transaction health</a>
+    </div>
+    <div class="side-foot">
+      <div class="d-flex align-items-center gap-2">
+        <span class="avatar admin">{{ current_user.name|initials }}</span>
+        <div class="flex-fill" style="min-width: 0"><div class="fw-600 text-truncate">{{ current_user.name }}</div><span class="role-badge {{ user_role }}">{{ user_role }}</span></div>
+        <form method="post" action="{{ url_for('auth.logout') }}">{{ csrf() }}<button class="icon-btn" title="Sign out"><i class="bi bi-box-arrow-right"></i></button></form>
+      </div>
+    </div>
+  </aside>
+  <div style="min-width: 0">
+    <header class="admin-top">
+      <button class="icon-btn d-lg-none" data-side-toggle><i class="bi bi-list"></i></button>
+      <div class="fw-600">{% block heading %}Admin Console{% endblock %}</div>
+      <span class="market-pill {% if ms.status != 'OPEN' %}closed{% endif %}" data-market-status><span class="dot"></span><span data-market-label>{{ 'MARKET OPEN' if ms.status == 'OPEN' else 'MARKET CLOSED' }}</span></span>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <span class="chip d-none d-md-inline-flex"><i class="bi bi-database"></i> {{ db_label }}</span>
+        <a class="btn btn-soft btn-sm d-none d-md-inline-flex" href="{{ url_for('market.index') }}"><i class="bi bi-bar-chart-line"></i> Public market</a>
+        <button class="icon-btn" data-theme-toggle title="Toggle theme"><i class="bi bi-moon-stars"></i></button>
+      </div>
+    </header>
+    <main class="content">{% block content %}{% endblock %}</main>
+    <div class="footer-bar"><span>Admin actions are recorded in the tamper-proof Audit_Log.</span>
+      <span class="sql-pill">{% set st = sql_stats() %}{{ st.count }} SQL queries · {{ st.ms }} ms DB</span></div>
+  </div>
+</div>
+{% endblock %}

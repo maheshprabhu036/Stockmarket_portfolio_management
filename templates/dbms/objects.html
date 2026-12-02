@@ -1,0 +1,42 @@
+{% extends "_admin.html" %}
+{% block title %}Database objects{% endblock %}
+{% block heading %}Data platform · Database objects{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{{ url_for('dbms.overview') }}">Data platform</a> / Objects</div><h1>Views, triggers & stored routines</h1>
+  <p>{{ objs.views|length }} views · {{ objs.triggers|length }} triggers · {{ objs.routines|length }} procedures/functions</p></div></div>
+<ul class="nav nav-pills mb-3 gap-1" role="tablist">
+  <li><button class="btn btn-soft btn-sm active" data-bs-toggle="pill" data-bs-target="#tViews">Views ({{ objs.views|length }})</button></li>
+  <li><button class="btn btn-soft btn-sm" data-bs-toggle="pill" data-bs-target="#tTriggers">Triggers ({{ objs.triggers|length }})</button></li>
+  <li><button class="btn btn-soft btn-sm" data-bs-toggle="pill" data-bs-target="#tRoutines">Procedures & functions ({{ objs.routines|length }})</button></li>
+</ul>
+<div class="tab-content">
+  <div class="tab-pane fade show active" id="tViews">
+    <div class="row g-3">{% for v in objs.views %}
+      <div class="col-xl-6"><div class="card-x h-100"><div class="hd"><h3 class="mono"><i class="bi bi-window-stack"></i> {{ v.name }}</h3>
+        <a class="btn btn-soft btn-sm" href="{{ url_for('dbms.sql_lab') }}#view={{ v.name }}">Query</a></div>
+        <div class="bd"><pre class="code" style="max-height: 260px">{{ v.definition }}</pre></div></div></div>
+    {% endfor %}</div>
+  </div>
+  <div class="tab-pane fade" id="tTriggers">
+    <div class="card-x"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Trigger</th><th>Table</th><th>Timing</th><th>Event</th><th>Definition</th></tr></thead>
+      <tbody>{% for t in objs.triggers %}<tr>
+        <td class="mono fw-600 fs-12">{{ t.name }}</td><td class="mono fs-12">{{ t.table_name }}</td>
+        <td><span class="chip {{ 'warn' if t.timing == 'BEFORE' else 'accent' }}">{{ t.timing }}</span></td><td><span class="chip">{{ t.event }}</span></td>
+        <td style="min-width: 380px"><details><summary class="fs-12 muted" style="cursor: pointer">show SQL</summary><pre class="code mt-2">{{ t.definition }}</pre></details></td></tr>
+      {% endfor %}</tbody></table></div></div>
+  </div>
+  <div class="tab-pane fade" id="tRoutines">
+    {% if not objs.routines_installed %}
+    <div class="card-x p-3 mb-3" style="border-color: var(--warn)"><i class="bi bi-info-circle text-warn"></i>
+      SQLite has no stored procedures, so the app runs the same logic as explicit transactions in <code>services/trade_service.py</code>.
+      Below is the MySQL source from <code>database/procedures.sql</code>, installed automatically when MySQL is used.</div>
+    {% endif %}
+    <div class="row g-3">{% for r in objs.routines %}
+      <div class="col-xl-6"><div class="card-x h-100"><div class="hd"><h3 class="mono"><i class="bi bi-gear"></i> {{ r.name }}</h3>
+        <span class="chip {{ 'violet' if r.type == 'FUNCTION' else 'accent' }}">{{ r.type }}{% if r.returns_type %} → {{ r.returns_type }}{% endif %}</span></div>
+        <div class="bd"><pre class="code" style="max-height: 320px">{{ r.definition }}</pre></div></div></div>
+    {% endfor %}</div>
+  </div>
+</div>
+{% endblock %}

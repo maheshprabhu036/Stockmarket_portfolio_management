@@ -1,63 +1,20 @@
-{% extends "base.html" %}
-
-{% block title %}All Transactions - Admin Panel{% endblock %}
-{% block page_title %}System-Wide Transaction Ledger{% endblock %}
-
+{% extends "_admin.html" %}
+{% from "_macros.html" import side, empty %}
+{% block title %}Trade book{% endblock %}
+{% block heading %}Trade book{% endblock %}
 {% block content %}
-<div class="container-fluid p-0">
-    <div class="mb-4">
-        <h3 class="fw-bold text-white mb-1"><i class="bi bi-receipt-cutoff text-warning me-2"></i>All Platform Transactions ({{ transactions|length }})</h3>
-        <p class="text-secondary small mb-0">Complete immutable audit ledger of all BUY and SELL orders executed across all investor accounts.</p>
-    </div>
-
-    <div class="card-custom p-0 overflow-hidden">
-        <div class="table-responsive">
-            <table class="table table-custom mb-0">
-                <thead>
-                    <tr>
-                        <th>Tx ID</th>
-                        <th>Investor</th>
-                        <th>Stock</th>
-                        <th>Type</th>
-                        <th>Qty</th>
-                        <th>Exec Price</th>
-                        <th>Total Amount</th>
-                        <th>Date & Time</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for tx in transactions %}
-                    <tr>
-                        <td class="text-secondary">#{{ tx.transaction_id }}</td>
-                        <td>
-                            <strong class="text-white d-block">{{ tx.user_name }}</strong>
-                            <small class="text-secondary">{{ tx.user_email }}</small>
-                        </td>
-                        <td>
-                            <strong class="text-white">{{ tx.symbol }}</strong>
-                            <small class="text-secondary d-block">{{ tx.company_name }}</small>
-                        </td>
-                        <td>
-                            <span class="badge {% if tx.transaction_type == 'BUY' %}bg-success{% else %}bg-danger{% endif %} px-3 py-1">
-                                {{ tx.transaction_type }}
-                            </span>
-                        </td>
-                        <td>{{ tx.quantity }}</td>
-                        <td>₹{{ "{:,.2f}".format(tx.price) }}</td>
-                        <td class="fw-bold text-white">₹{{ "{:,.2f}".format(tx.total_amount) }}</td>
-                        <td>
-                            <strong class="text-white d-block">{{ tx.transaction_date }}</strong>
-                            <small class="text-secondary">{{ tx.transaction_time }}</small>
-                        </td>
-                        <td>
-                            <span class="badge bg-secondary text-success">{{ tx.transaction_status }}</span>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+<div class="page-head"><div><h1>Trade book</h1><p>Immutable — UPDATE/DELETE blocked by <code>trg_transactions_no_update</code> / <code>_no_delete</code></p></div>
+  <form class="filter-bar" method="get">
+    <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Investor or symbol">
+    <select class="form-select form-select-sm" name="type"><option value="">Buy & sell</option>{% for t in ('BUY', 'SELL') %}<option {{ 'selected' if tx_type == t }}>{{ t }}</option>{% endfor %}</select>
+    <button class="btn btn-primary btn-sm">Filter</button></form></div>
+<div class="card-x">
+  {% if transactions %}<div class="tbl-wrap"><table class="tbl compact">
+    <thead><tr><th>#</th><th>Date</th><th>Investor</th><th>Trade</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Gross</th><th class="r">Charges</th><th class="r">Net</th><th class="r">Realised</th><th>Order</th></tr></thead>
+    <tbody>{% for t in transactions %}<tr><td class="mono fs-12 muted">{{ t.transaction_id }}</td><td class="fs-12">{{ t.transaction_date|dt('%d %b %Y') }} <span class="muted">{{ t.transaction_time }}</span></td>
+      <td class="fs-12">{{ t.user_name }}</td><td>{{ side(t.transaction_type) }} <b>{{ t.symbol }}</b></td><td class="r num">{{ t.quantity }}</td><td class="r num">{{ t.price|num }}</td>
+      <td class="r num">{{ t.total_amount|num }}</td><td class="r num muted">{{ t.charges|num }}</td><td class="r num fw-600">{{ t.net_amount|num }}</td>
+      <td class="r num {{ (t.realized_pnl or 0)|tone }}">{{ (t.realized_pnl|signed(2, False)) if t.realized_pnl is not none else '—' }}</td><td class="fs-12 muted">{{ '#' ~ t.order_id if t.order_id else '—' }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty('arrow-left-right', 'No trades found') }}{% endif %}
 </div>
 {% endblock %}

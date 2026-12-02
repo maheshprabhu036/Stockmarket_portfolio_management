@@ -1,84 +1,43 @@
-{% extends "base.html" %}
-
-{% block title %}User Management - Admin Panel{% endblock %}
-{% block page_title %}Investor Account Management{% endblock %}
-
+{% extends "_admin.html" %}
+{% from "_macros.html" import csrf, status, empty %}
+{% block title %}Users{% endblock %}
+{% block heading %}Investors & users{% endblock %}
 {% block content %}
-<div class="container-fluid p-0">
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-        <div>
-            <h4 class="fw-bold text-white mb-1"><i class="bi bi-people text-info me-2"></i>Investor Accounts ({{ users|length }})</h4>
-            <p class="text-secondary small mb-0">Monitor registered user profiles, roles, portfolio participation, and account status.</p>
-        </div>
-        {% if user_role == 'SUPER_ADMIN' %}
-        <a href="{{ url_for('admin.add_admin') }}" class="btn btn-warning btn-sm fw-semibold text-dark">
-            <i class="bi bi-person-plus me-1"></i> Promote to Admin
-        </a>
-        {% endif %}
-    </div>
-
-    <div class="card-custom p-0 overflow-hidden">
-        <div class="table-responsive">
-            <table class="table table-custom mb-0">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Name & Contact</th>
-                        <th>System Role</th>
-                        <th>Wallet Balance</th>
-                        <th>Stocks Held</th>
-                        <th>Total Invested</th>
-                        <th>Account Status</th>
-                        <th>Registered</th>
-                        <th class="text-end">Status Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for u in users %}
-                    <tr>
-                        <td class="text-secondary">#{{ u.user_id }}</td>
-                        <td>
-                            <strong class="text-white d-block">{{ u.name }}</strong>
-                            <small class="text-secondary">{{ u.email }}</small><br>
-                            <small class="text-muted">{{ u.phone }}</small>
-                        </td>
-                        <td>
-                            {% if u.role_name == 'SUPER_ADMIN' %}
-                            <span class="badge bg-danger">SUPER_ADMIN</span>
-                            {% elif u.role_name == 'ADMIN' %}
-                            <span class="badge bg-warning text-dark">ADMIN</span>
-                            {% else %}
-                            <span class="badge bg-secondary">USER</span>
-                            {% endif %}
-                        </td>
-                        <td class="fw-bold text-warning">₹{{ "{:,.2f}".format(u.cash_balance) }}</td>
-                        <td class="text-center">
-                            <span class="badge bg-primary rounded-pill">{{ u.stocks_held }}</span>
-                        </td>
-                        <td>₹{{ "{:,.2f}".format(u.total_invested) }}</td>
-                        <td>
-                            <span class="badge {% if u.account_status == 'ACTIVE' %}bg-success{% elif u.account_status == 'SUSPENDED' %}bg-warning text-dark{% else %}bg-danger{% endif %}">
-                                {{ u.account_status }}
-                            </span>
-                        </td>
-                        <td><small class="text-secondary">{{ str(u.created_at)[:10] }}</small></td>
-                        <td class="text-end">
-                            {% if u.role_name != 'SUPER_ADMIN' %}
-                            <form method="POST" action="{{ url_for('admin.toggle_user_status', target_user_id=u.user_id) }}" class="d-inline"
-                                  onsubmit="return confirm('Toggle account status for {{ u.name }}?');">
-                                <button type="submit" class="btn btn-sm {% if u.account_status == 'ACTIVE' %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
-                                    {% if u.account_status == 'ACTIVE' %}Suspend{% else %}Activate{% endif %}
-                                </button>
-                            </form>
-                            {% else %}
-                            <span class="text-muted small">Protected</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+<div class="page-head">
+  <div><h1>Users</h1><p>{{ users|length }} accounts · performance from <code>vw_user_performance</code></p></div>
+  <form class="filter-bar" method="get">
+    <input class="form-control form-control-sm" name="q" value="{{ filters.q }}" placeholder="Name, email or phone" style="width: 220px">
+    <select class="form-select form-select-sm" name="status"><option value="">Any status</option>{% for s in ('ACTIVE', 'SUSPENDED', 'CLOSED') %}<option {{ 'selected' if filters.status == s }}>{{ s }}</option>{% endfor %}</select>
+    <select class="form-select form-select-sm" name="role"><option value="">Any role</option>{% for r in ('USER', 'ADMIN', 'SUPER_ADMIN') %}<option {{ 'selected' if filters.role == r }}>{{ r }}</option>{% endfor %}</select>
+    <button class="btn btn-primary btn-sm">Filter</button>
+  </form>
+</div>
+<div class="card-x">
+  {% if users %}
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>User</th><th>Role</th><th class="r">Cash</th><th class="r">Holdings value</th><th class="r">Net worth</th><th class="r">Unrealised P&amp;L</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for u in users %}
+      <tr>
+        <td><a href="{{ url_for('admin.user_detail', user_id=u.user_id) }}" class="d-flex align-items-center gap-2" style="color: inherit">
+          <span class="avatar {{ 'admin' if u.role_name != 'USER' }}" style="width: 30px; height: 30px; font-size: 11px">{{ u.name|initials }}</span>
+          <span><span class="fw-600">{{ u.name }}</span><div class="fs-11 muted">{{ u.email }}</div></span></a></td>
+        <td><span class="role-badge {{ u.role_name }}">{{ u.role_name }}</span></td>
+        <td class="r num">{{ u.cash_balance|inr }}</td>
+        <td class="r num">{{ u.current_value|inr }}<div class="fs-11 muted">{{ u.holdings_count }} stocks</div></td>
+        <td class="r num fw-600">{{ u.net_worth|inr }}</td>
+        <td class="r num {{ u.unrealized_pnl|tone }}">{{ u.unrealized_pnl|signed }}</td>
+        <td class="fs-12 muted">{{ u.last_login_at|dt }}{% if u.locked_until and u.locked_until > now.strftime('%Y-%m-%d %H:%M:%S') %}<div><span class="status LOCKED">LOCKED</span></div>{% endif %}</td>
+        <td>{{ status(u.account_status) }}</td>
+        <td class="r">
+          {% if u.role_name == 'USER' or (is_super_admin and u.role_name == 'ADMIN') %}{% if u.user_id != current_user.user_id %}
+          <form method="post" action="{{ url_for('admin.user_status', user_id=u.user_id) }}" data-confirm="{{ 'Suspend' if u.account_status == 'ACTIVE' else 'Re-activate' }} {{ u.name }}?">
+            {{ csrf() }}<input type="hidden" name="status" value="{{ 'SUSPENDED' if u.account_status == 'ACTIVE' else 'ACTIVE' }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+            <button class="btn btn-sm {{ 'btn-soft' if u.account_status == 'ACTIVE' else 'btn-success' }}">{{ 'Suspend' if u.account_status == 'ACTIVE' else 'Activate' }}</button>
+          </form>{% endif %}{% endif %}
+        </td>
+      </tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}{{ empty('people', 'No users match') }}{% endif %}
+  <div class="ft">RBAC: admins manage investors; only a super admin can suspend another admin; super admins can't be suspended; nobody can change their own status. Suspension also cancels open orders.</div>
 </div>
 {% endblock %}

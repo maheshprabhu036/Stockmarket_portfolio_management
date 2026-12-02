@@ -1,0 +1,62 @@
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+
+{% macro logo(symbol) -%}<span class="sym-logo">{{ symbol[:2] }}</span>{%- endmacro %}
+
+{% macro sym(s, link=True) -%}
+<div class="sym-cell">
+  {{ logo(s.symbol) }}
+  <div>
+    {% if link %}<a class="s" href="{{ url_for('market.detail', stock_id=s.stock_id) }}">{{ s.symbol }}</a>{% else %}<div class="s">{{ s.symbol }}</div>{% endif %}
+    <div class="n">{{ s.company_name }}</div>
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro ltp(s) -%}<span class="num fw-600" data-ltp="{{ s.stock_id }}">{{ s.current_price|num }}</span>{%- endmacro %}
+
+{% macro change(s, show_abs=True) -%}
+<span class="num {{ s.day_change|tone }}" data-chg-wrap="{{ s.stock_id }}">
+  {% if show_abs %}<span data-chg="{{ s.stock_id }}">{{ s.day_change|signed(2, False) }}</span>{% endif %}
+  <span data-chgp="{{ s.stock_id }}">({{ s.day_change_percent|pct }})</span>
+</span>
+{%- endmacro %}
+
+{% macro order_buttons(s, held=0, size='sm') -%}
+<button type="button" class="btn btn-buy btn-{{ size }}" data-order="BUY" data-stock-id="{{ s.stock_id }}" data-symbol="{{ s.symbol }}"
+        data-name="{{ s.company_name }}" data-price="{{ s.current_price }}" data-held="{{ held }}">B</button>
+<button type="button" class="btn btn-sell btn-{{ size }}" data-order="SELL" data-stock-id="{{ s.stock_id }}" data-symbol="{{ s.symbol }}"
+        data-name="{{ s.company_name }}" data-price="{{ s.current_price }}" data-held="{{ held }}">S</button>
+{%- endmacro %}
+
+{% macro stat(label, value, sub=None, icon=None, tone='', attr='', sub_class='') -%}
+<div class="stat">
+  {% if icon %}<div class="ico {{ tone }}"><i class="bi bi-{{ icon }}"></i></div>{% endif %}
+  <div class="lbl">{{ label }}</div>
+  <div class="val num" {{ attr|safe }}>{{ value }}</div>
+  {% if sub %}<div class="sub {{ sub_class }}">{{ sub }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro empty(icon, title, text='', action=None, action_label=None) -%}
+<div class="empty">
+  <i class="bi bi-{{ icon }}"></i>
+  <h4>{{ title }}</h4>
+  {% if text %}<p class="mb-3">{{ text }}</p>{% endif %}
+  {% if action %}<a href="{{ action }}" class="btn btn-primary btn-sm">{{ action_label }}</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro status(s) -%}<span class="status {{ s }}">{{ s }}</span>{%- endmacro %}
+{% macro side(s) -%}<span class="side-tag {{ s }}">{{ s }}</span>{%- endmacro %}
+
+{% macro pager(page, pages, endpoint) -%}
+{% if pages > 1 %}
+<nav><ul class="pagination pagination-sm mb-0">
+  <li class="page-item {% if page <= 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for(endpoint, page=page-1, **kwargs) }}">‹</a></li>
+  {% for p in range([1, page-2]|max, [pages, page+2]|min + 1) %}
+  <li class="page-item {% if p == page %}active{% endif %}"><a class="page-link" href="{{ url_for(endpoint, page=p, **kwargs) }}">{{ p }}</a></li>
+  {% endfor %}
+  <li class="page-item {% if page >= pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for(endpoint, page=page+1, **kwargs) }}">›</a></li>
+</ul></nav>
+{% endif %}
+{%- endmacro %}

@@ -1,69 +1,38 @@
-# Relational Schema Design
-## Stock Market Portfolio Management System
+# Relational Schema (16 relations)
 
-This document represents the relational schema mapping with formal table definitions, primary keys (PK), foreign keys (FK), candidate keys (CK), and constraints.
+Notation: **PK** underlined as `PK`, foreign keys as `FK → Table`. Full DDL: `database/schema.sql` (MySQL) and `database/schema_sqlite.sql`.
 
----
+| # | Relation | Attributes | Keys & constraints |
+|---|---|---|---|
+| 1 | **Roles** | role_id, role_name, description | PK role_id · UNIQUE role_name |
+| 2 | **Users** | user_id, name, email, phone, password_hash, cash_balance, account_status, failed_login_attempts, locked_until, last_login_at, created_at, updated_at | PK user_id · UNIQUE email · CHECK cash_balance ≥ 0 · CHECK email LIKE '%_@_%._%' · CHECK phone length 10–15 · ENUM status |
+| 3 | **User_Roles** | user_id, role_id, assigned_by, assigned_at | PK (user_id, role_id) · FK user_id → Users CASCADE · FK role_id → Roles RESTRICT · FK assigned_by → Users SET NULL |
+| 4 | **Sectors** | sector_id, sector_name, description | PK sector_id · UNIQUE sector_name |
+| 5 | **Stocks** | stock_id, symbol, company_name, sector_id, exchange, current_price, previous_close, day_open, day_high, day_low, high_52w, low_52w, volume, shares_outstanding, is_active, listed_at, updated_at | PK stock_id · UNIQUE symbol · FK sector_id → Sectors RESTRICT · CHECK price > 0 · CHECK low_52w ≤ high_52w |
+| 6 | **Stock_Price_History** | history_id, stock_id, trade_date, open/high/low/close_price, volume | PK history_id · UNIQUE (stock_id, trade_date) · FK → Stocks CASCADE · CHECK low ≤ open, close ≤ high |
+| 7 | **Orders** | order_id, user_id, stock_id, order_side, order_type, quantity, limit_price, status, executed_price, status_reason, placed_at, updated_at | PK order_id · FK → Users, Stocks RESTRICT · CHECK qty > 0 · CHECK (MARKET ∧ limit NULL) ∨ (LIMIT ∧ limit > 0) · trigger-enforced state machine |
+| 8 | **Transactions** | transaction_id, order_id, user_id, stock_id, transaction_type, quantity, price, total_amount, charges, net_amount, realized_pnl, transaction_date, transaction_time, transaction_status, created_at | PK transaction_id · UNIQUE order_id (1:1) · FK → Orders, Users, Stocks RESTRICT · CHECK realized_pnl only on SELL · immutable (triggers) |
+| 9 | **Portfolio** | portfolio_id, user_id, stock_id, total_quantity, average_buy_price, updated_at | PK portfolio_id · UNIQUE (user_id, stock_id) · FK user → Users CASCADE · FK stock → Stocks RESTRICT · CHECK qty ≥ 0 |
+| 10 | **Watchlist** | watchlist_id, user_id, stock_id, added_at | PK · UNIQUE (user_id, stock_id) · FKs CASCADE |
+| 11 | **Fund_Transactions** | fund_txn_id, user_id, txn_type, direction, amount, reference_id, description, created_at | PK · FK user → Users RESTRICT · FK reference_id → Transactions · CHECK amount > 0 · CHECK type/direction pairing · immutable |
+| 12 | **Price_Alerts** | alert_id, user_id, stock_id, alert_condition, target_price, status, triggered_price, is_read, created_at, triggered_at | PK · FKs CASCADE · CHECK target > 0 · fired by trigger |
+| 13 | **Audit_Log** | log_id, acting_user_id, affected_user_id, action, table_name, record_id, previous_value, new_value, description, ip_address, action_timestamp | PK · FKs → Users SET NULL · immutable |
+| 14 | **Login_History** | login_id, user_id, email_attempted, portal, status, ip_address, user_agent, attempted_at | PK · FK → Users SET NULL |
+| 15 | **Password_Reset** | reset_id, user_id, reset_token_hash, expiry_time, is_used, created_at | PK · UNIQUE token hash (SHA-256) · FK → Users CASCADE |
+| 16 | **System_Settings** | setting_key, setting_value, updated_at | PK setting_key |
 
-### 1. Relational Schema Notation
+## Views (13, `database/views.sql`, identical on both engines)
 
-- **Users** (<ins>user_id</ins>, name, email, phone, password_hash, cash_balance, account_status, created_at, updated_at)
-  - **PK**: `user_id`
-  - **CK**: `email`
-  - **Constraints**: `cash_balance >= 0`, `account_status IN ('ACTIVE', 'SUSPENDED', 'CLOSED')`
+`vw_market_quotes`, `vw_portfolio_summary`, `vw_user_performance`, `vw_leaderboard`, `vw_sector_performance`, `vw_daily_transaction_summary`, `vw_user_role_overview`, `vw_stock_wise_investment`, `vw_order_book`, `vw_fund_statement`, `vw_cash_reconciliation`, `vw_holdings_reconciliation`, `vw_stock_technicals`.
 
-- **Stocks** (<ins>stock_id</ins>, symbol, company_name, sector, current_price, day_change, day_change_percent, high_52w, low_52w, volume, updated_at)
-  - **PK**: `stock_id`
-  - **CK**: `symbol`
-  - **Constraints**: `current_price > 0`
+## Triggers
 
-- **Transactions** (<ins>transaction_id</ins>, user_id*, stock_id*, transaction_type, quantity, price, total_amount, transaction_date, transaction_time, transaction_status, created_at)
-  - **PK**: `transaction_id`
-  - **FK**: `user_id` REFERENCES `Users(user_id)` ON DELETE RESTRICT
-  - **FK**: `stock_id` REFERENCES `Stocks(stock_id)` ON DELETE RESTRICT
-  - **Constraints**: `quantity > 0`, `price > 0`, `total_amount >= 0`, `transaction_type IN ('BUY', 'SELL')`
+MySQL (`triggers.sql`, 13) and SQLite (`triggers_sqlite.sql`, 12; MySQL splits range upkeep into a BEFORE trigger): candle upsert, 52-week/day range, price alerts, negative cash, negative holdings, default role + audit on sign-up, immutable Transactions / Fund_Transactions / Audit_Log (update + delete), order state machine.
 
-- **Portfolio** (<ins>portfolio_id</ins>, user_id*, stock_id*, total_quantity, average_buy_price, updated_at)
-  - **PK**: `portfolio_id`
-  - **CK / Unique**: `(user_id, stock_id)`
-  - **FK**: `user_id` REFERENCES `Users(user_id)` ON DELETE CASCADE
-  - **FK**: `stock_id` REFERENCES `Stocks(stock_id)` ON DELETE RESTRICT
-  - **Constraints**: `total_quantity >= 0`, `average_buy_price >= 0`
+## Stored routines (MySQL, `procedures.sql`)
 
-- **Watchlist** (<ins>watchlist_id</ins>, user_id*, stock_id*, added_at)
-  - **PK**: `watchlist_id`
-  - **CK / Unique**: `(user_id, stock_id)`
-  - **FK**: `user_id` REFERENCES `Users(user_id)` ON DELETE CASCADE
-  - **FK**: `stock_id` REFERENCES `Stocks(stock_id)` ON DELETE CASCADE
+Functions `fn_brokerage`, `fn_user_net_worth`; procedures `sp_buy_stock`, `sp_sell_stock`, `sp_update_stock_price`, `sp_assign_role`, `sp_deposit_funds`, `sp_withdraw_funds`, `sp_cancel_order`, `sp_generate_price_history` (cursor + loop).
 
-- **Admin** (<ins>admin_id</ins>, username, email, password_hash, role, created_at)
-  - **PK**: `admin_id`
-  - **CK**: `username`, `email`
+## Indexes (`indexes.sql`, 24 secondary)
 
-- **Audit_Log** (<ins>log_id</ins>, user_id*, action, table_name, record_id, action_timestamp, description)
-  - **PK**: `log_id`
-  - **FK**: `user_id` REFERENCES `Users(user_id)` ON DELETE SET NULL
-
-- **Password_Reset** (<ins>reset_id</ins>, user_id*, reset_token_hash, expiry_time, is_used, created_at)
-  - **PK**: `reset_id`
-  - **FK**: `user_id` REFERENCES `Users(user_id)` ON DELETE CASCADE
-
-- **Stock_Price_History** (<ins>history_id</ins>, stock_id*, price, recorded_at)
-  - **PK**: `history_id`
-  - **FK**: `stock_id` REFERENCES `Stocks(stock_id)` ON DELETE CASCADE
-  - **Constraints**: `price > 0`
-
----
-
-### 2. Physical Storage & Indexing Strategy
-
-| Index Name | Table | Columns | Type | Purpose |
-|------------|-------|---------|------|---------|
-| `PRIMARY` | Users | `user_id` | BTREE | Clustered index on primary key |
-| `uq_email` | Users | `email` | BTREE | Enforces unique email constraint |
-| `idx_stocks_symbol` | Stocks | `symbol` | BTREE | Rapid lookup on ticker search |
-| `idx_stocks_sector` | Stocks | `sector` | BTREE | Fast sector filtering queries |
-| `idx_tx_user_date` | Transactions | `user_id, transaction_date` | BTREE | Optimized user transaction reports |
-| `uq_user_stock` | Portfolio | `user_id, stock_id` | BTREE | Composite key enforcing single holding row |
-| `uq_watchlist` | Watchlist | `user_id, stock_id` | BTREE | Prevents duplicate watchlist entries |
-| `idx_hist_stock_date`| Stock_Price_History | `stock_id, recorded_at` | BTREE | Fast retrieval for Chart.js historical charts |
+Composite indexes follow "equality first, range last", e.g. `idx_tx_user_date (user_id, transaction_date)`, `idx_orders_status_stock (status, stock_id)` for the matching engine, `idx_fund_user_created (user_id, created_at)` for the running-balance window.

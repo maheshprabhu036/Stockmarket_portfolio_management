@@ -1,85 +1,22 @@
-{% extends "base.html" %}
-
-{% block title %}Stock Watchlist - StockPulse{% endblock %}
-{% block page_title %}Monitored Watchlist{% endblock %}
-
+{% extends "_investor.html" %}
+{% from "_macros.html" import sym, ltp, change, order_buttons, csrf, empty %}
+{% block title %}Watchlist{% endblock %}
 {% block content %}
-<div class="container-fluid p-0">
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-        <div>
-            <h4 class="fw-bold text-white mb-1"><i class="bi bi-star text-warning me-2"></i>Monitored Equities</h4>
-            <p class="text-secondary small mb-0">Track stock price fluctuations and volume before executing orders</p>
-        </div>
-        <a href="{{ url_for('market.index') }}" class="btn btn-outline-primary btn-sm">
-            <i class="bi bi-plus-circle me-1"></i> Add More Equities
-        </a>
-    </div>
-
-    <div class="card-custom p-0 overflow-hidden">
-        {% if watchlist %}
-        <div class="table-responsive">
-            <table class="table table-custom mb-0">
-                <thead>
-                    <tr>
-                        <th>Symbol & Company</th>
-                        <th>Sector</th>
-                        <th>Market Price</th>
-                        <th>Day Change</th>
-                        <th>52W Range</th>
-                        <th>Volume</th>
-                        <th class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in watchlist %}
-                    <tr>
-                        <td>
-                            <a href="{{ url_for('market.detail', stock_id=item.stock_id) }}" class="text-white fw-bold text-decoration-none d-block">
-                                {{ item.symbol }}
-                            </a>
-                            <small class="text-secondary">{{ item.company_name }}</small>
-                        </td>
-                        <td><span class="badge bg-secondary bg-opacity-25 text-info border border-secondary">{{ item.sector }}</span></td>
-                        <td>
-                            <span class="fs-6 fw-bold text-white">₹{{ "{:,.2f}".format(item.current_price) }}</span>
-                        </td>
-                        <td>
-                            <span class="{% if item.day_change >= 0 %}profit-badge{% else %}loss-badge{% endif %}">
-                                {% if item.day_change >= 0 %}+{% endif %}₹{{ "{:,.2f}".format(item.day_change) }}
-                                ({{ item.day_change_percent }}%)
-                            </span>
-                        </td>
-                        <td>
-                            <small class="text-secondary d-block">L: ₹{{ "{:,.2f}".format(item.low_52w) }}</small>
-                            <small class="text-secondary d-block">H: ₹{{ "{:,.2f}".format(item.high_52w) }}</small>
-                        </td>
-                        <td>{{ "{:,}".format(item.volume) }}</td>
-                        <td class="text-end">
-                            <button class="btn btn-sm btn-success px-3 me-2"
-                                    data-bs-toggle="modal" data-bs-target="#tradeModal"
-                                    data-stock-id="{{ item.stock_id }}" data-symbol="{{ item.symbol }}" data-name="{{ item.company_name }}"
-                                    data-price="{{ item.current_price }}" data-action="buy">
-                                Buy
-                            </button>
-                            <form method="POST" action="{{ url_for('watchlist.remove', stock_id=item.stock_id) }}" class="d-inline">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove from Watchlist">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </form>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="text-center py-5 text-secondary">
-            <i class="bi bi-star fs-1 d-block mb-3 text-muted"></i>
-            <h6>Your watchlist is currently empty</h6>
-            <p class="small text-secondary mb-3">Star any equity in the stock registry to monitor its movements here.</p>
-            <a href="{{ url_for('market.index') }}" class="btn btn-primary btn-sm">Browse Equities</a>
-        </div>
-        {% endif %}
-    </div>
+<div class="page-head">
+  <div><h1>Watchlist</h1><p>Backed by <code>Portfolio(user_id, stock_id)</code> via <code>vw_watchlist</code> — composite UNIQUE key, max 50 symbols.</p></div>
+  <button class="btn btn-primary" data-open-palette><i class="bi bi-plus-lg"></i> Add stock</button>
+</div>
+<div class="card-x">
+  {% if watchlist %}
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Instrument</th><th>Sector</th><th class="r">LTP</th><th class="r">Change</th><th class="r">Day range</th><th class="r">52W high</th><th class="r">Volume</th><th class="r">Added</th><th></th></tr></thead>
+    <tbody>{% for w in watchlist %}
+      <tr><td>{{ sym(w) }}</td><td><span class="chip">{{ w.sector }}</span></td><td class="r">{{ ltp(w) }}</td><td class="r">{{ change(w) }}</td>
+        <td class="r num fs-12"><span data-low="{{ w.stock_id }}">{{ w.day_low|num }}</span> – <span data-high="{{ w.stock_id }}">{{ w.day_high|num }}</span></td>
+        <td class="r num">{{ w.high_52w|num }}</td><td class="r num">{{ w.volume|compact }}</td><td class="r fs-12 muted">{{ w.added_at|dt('%d %b %Y') }}</td>
+        <td><div class="row-actions">{{ order_buttons(w) }}
+          <form method="post" action="{{ url_for('watchlist.remove', stock_id=w.stock_id) }}">{{ csrf() }}<button class="btn btn-soft btn-sm" title="Remove"><i class="bi bi-trash3"></i></button></form></div></td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}{{ empty('star', 'Your watchlist is empty', 'Use the search box in the left panel or press Ctrl K.') }}{% endif %}
 </div>
 {% endblock %}

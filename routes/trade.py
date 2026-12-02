@@ -1,83 +1,76 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session, jsonify
-from routes.auth import login_required
-from services.trade_service import execute_buy, execute_sell
-from services.market_service import get_all_stocks, get_stock_by_id
-from services.portfolio_service import get_user_portfolio_summary
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
+
+from services.auth_service import login_required
+from services.portfolio_service import get_order_counts, get_orders
+from services.security import safe_next_url
+from services.trade_service import cancel_order, place_order
 
 trade_bp = Blueprint('trade', __name__)
 
-@trade_bp.route('/trade', methods=['GET'])
+
+def _ajax():
+    return request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+
+@trade_bp.route('/orders')
+@login_required
+def orders():
+    tab = request.args.get('tab', 'OPEN').upper()
+    if tab not in ('OPEN', 'HISTORY', 'EXECUTED', 'CANCELLED', 'REJECTED'):
+        tab = 'OPEN'
+    uid = session['user_id']
+    return render_template('trade/orders.html', orders=get_orders(uid, status=tab), tab=tab, counts=get_order_counts(uid))
+
+
+@trade_bp.route('/trade')
 @login_required
 def index():
-    selected_stock_id = request.args.get('stock_id', type=int)
-    action = request.args.get('action', 'buy').lower()
-    
-    user_id = session['user_id']
-    stocks = get_all_stocks()
-    summary = get_user_portfolio_summary(user_id)
-    
-    selected_stock = get_stock_by_id(selected_stock_id) if selected_stock_id else (stocks[0] if stocks else None)
-    
-    owned_quantity = 0
-    if selected_stock and summary:
-        for h in summary['holdings']:
-            if h['stock_id'] == selected_stock['stock_id']:
-                owned_quantity = h['total_quantity']
-                break
+    """Legacy entry point: /trade?stock_id=1&action=sell opens the stock's order panel."""
+    stock_id = request.args.get('stock_id', type=int)
+    side = 'SELL' if request.args.get('action', '').lower() == 'sell' else 'BUY'
+    if stock_id:
+        return redirect(url_for('market.detail', stock_id=stock_id, side=side) + '#order-panel')
+    return redirect(url_for('market.index'))
 
-    return render_template(
-        'trade/buy_sell.html',
-        stocks=stocks,
-        selected_stock=selected_stock,
-        action=action,
-        summary=summary,
-        owned_quantity=owned_quantity
-    )
 
+@trade_bp.route('/trade/order', methods=['POST'])
+@login_required
+def place():
+    res = place_order(session['user_id'], request.form.get('stock_id', type=int), request.form.get('side'),
+                      request.form.get('quantity'), request.form.get('order_type', 'MARKET'),
+                      request.form.get('limit_price'))
+    if _ajax():
+        return jsonify(res), (200 if res['success'] else 400)
+    flash(res['message'], 'success' if res['success'] else 'danger')
+    return redirect(safe_next_url(request.form.get('next')) or url_for('trade.orders'))
+
+
+@trade_bp.route('/trade/order/<int:order_id>/cancel', methods=['POST'])
+@login_required
+def cancel(order_id):
+    res = cancel_order(session['user_id'], order_id)
+    if _ajax():
+        return jsonify(res), (200 if res['success'] else 400)
+    flash(res['message'], 'success' if res['success'] else 'danger')
+    return redirect(safe_next_url(request.form.get('next')) or url_for('trade.orders'))
+
+
+# Backwards-compatible endpoints used by older forms
 @trade_bp.route('/trade/buy', methods=['POST'])
 @login_required
 def buy():
-    user_id = session['user_id']
-    stock_id = request.form.get('stock_id', type=int)
-    quantity = request.form.get('quantity', type=int)
+    res = place_order(session['user_id'], request.form.get('stock_id', type=int), 'BUY', request.form.get('quantity'))
+    if _ajax():
+        return jsonify(res), (200 if res['success'] else 400)
+    flash(res['message'], 'success' if res['success'] else 'danger')
+    return redirect(url_for('trade.orders'))
 
-    if not stock_id or not quantity or quantity <= 0:
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            return jsonify({'success': False, 'message': 'Invalid stock or quantity.'}), 400
-        flash('Invalid stock or quantity provided.', 'danger')
-        return redirect(request.referrer or url_for('market.index'))
-
-    result = execute_buy(user_id, stock_id, quantity)
-    
-    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-        return jsonify(result), (200 if result['success'] else 400)
-
-    if result['success']:
-        flash(result['message'], 'success')
-    else:
-        flash(result['message'], 'danger')
-    return redirect(request.referrer or url_for('portfolio.index'))
 
 @trade_bp.route('/trade/sell', methods=['POST'])
 @login_required
 def sell():
-    user_id = session['user_id']
-    stock_id = request.form.get('stock_id', type=int)
-    quantity = request.form.get('quantity', type=int)
-
-    if not stock_id or not quantity or quantity <= 0:
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            return jsonify({'success': False, 'message': 'Invalid stock or quantity.'}), 400
-        flash('Invalid stock or quantity provided.', 'danger')
-        return redirect(request.referrer or url_for('portfolio.index'))
-
-    result = execute_sell(user_id, stock_id, quantity)
-    
-    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-        return jsonify(result), (200 if result['success'] else 400)
-
-    if result['success']:
-        flash(result['message'], 'success')
-    else:
-        flash(result['message'], 'danger')
-    return redirect(request.referrer or url_for('portfolio.index'))
+    res = place_order(session['user_id'], request.form.get('stock_id', type=int), 'SELL', request.form.get('quantity'))
+    if _ajax():
+        return jsonify(res), (200 if res['success'] else 400)
+    flash(res['message'], 'success' if res['success'] else 'danger')
+    return redirect(url_for('trade.orders'))

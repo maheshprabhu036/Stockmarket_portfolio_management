@@ -1,189 +1,73 @@
-{% extends "base.html" %}
-
-{% block title %}Manage Stocks - Admin Panel{% endblock %}
-{% block page_title %}Stock Registry Management{% endblock %}
-
+{% extends "_admin.html" %}
+{% from "_macros.html" import csrf, status, empty %}
+{% block title %}Listings{% endblock %}
+{% block heading %}Listings & prices{% endblock %}
 {% block content %}
-<div class="container-fluid p-0">
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-        <div>
-            <h4 class="fw-bold text-white mb-1"><i class="bi bi-database text-warning me-2"></i>Market Equity Registry</h4>
-            <p class="text-secondary small mb-0">Add new equities, update recorded market prices, modify details, or remove stocks.</p>
-        </div>
-        <button class="btn btn-warning btn-sm fw-semibold text-dark" data-bs-toggle="modal" data-bs-target="#addStockModal">
-            <i class="bi bi-plus-circle me-1"></i> Add Stock
-        </button>
-    </div>
-
-    <!-- Stock Table -->
-    <div class="card-custom p-0 overflow-hidden">
-        <div class="table-responsive">
-            <table class="table table-custom mb-0">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Symbol</th>
-                        <th>Company Name</th>
-                        <th>Sector</th>
-                        <th>Current Price</th>
-                        <th>Day Change</th>
-                        <th>Last Updated</th>
-                        <th class="text-center">Admin Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for s in stocks %}
-                    <tr>
-                        <td class="text-secondary">#{{ s.stock_id }}</td>
-                        <td><strong class="text-white">{{ s.symbol }}</strong></td>
-                        <td>{{ s.company_name }}</td>
-                        <td><span class="badge bg-secondary bg-opacity-25 text-info border border-secondary">{{ s.sector }}</span></td>
-                        <td class="fw-bold text-white">₹{{ "{:,.2f}".format(s.current_price) }}</td>
-                        <td>
-                            <span class="{% if s.day_change >= 0 %}profit-badge{% else %}loss-badge{% endif %}">
-                                {% if s.day_change >= 0 %}+{% endif %}{{ s.day_change_percent }}%
-                            </span>
-                        </td>
-                        <td><small class="text-secondary">{{ str(s.updated_at)[:16] if s.updated_at else 'N/A' }}</small></td>
-                        <td class="text-center">
-                            <!-- Update Price -->
-                            <button class="btn btn-sm btn-outline-warning me-1" data-bs-toggle="modal"
-                                    data-bs-target="#updatePriceModal{{ s.stock_id }}"
-                                    title="Update Market Price">
-                                <i class="bi bi-currency-rupee"></i> Price
-                            </button>
-                            <!-- Edit Details -->
-                            <button class="btn btn-sm btn-outline-info me-1" data-bs-toggle="modal"
-                                    data-bs-target="#editStockModal{{ s.stock_id }}"
-                                    title="Edit Stock Details">
-                                <i class="bi bi-pencil"></i>
-                            </button>
-                            <!-- Delete -->
-                            <form method="POST" action="{{ url_for('admin.stock_delete', stock_id=s.stock_id) }}" class="d-inline"
-                                  onsubmit="return confirm('Are you sure you want to delete {{ s.symbol }}? This cannot be undone.');">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Stock">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </form>
-                        </td>
-                    </tr>
-
-                    <!-- Price Update Modal for each Stock -->
-                    <div class="modal fade" id="updatePriceModal{{ s.stock_id }}" tabindex="-1" aria-hidden="true">
-                        <div class="modal-dialog modal-dialog-centered modal-sm">
-                            <div class="modal-content">
-                                <form method="POST" action="{{ url_for('admin.stock_price_update', stock_id=s.stock_id) }}">
-                                    <div class="modal-header">
-                                        <h6 class="modal-title fw-bold">Update Price: {{ s.symbol }}</h6>
-                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                    </div>
-                                    <div class="modal-body">
-                                        <label class="form-label text-secondary small">Current Price: ₹{{ "{:,.2f}".format(s.current_price) }}</label>
-                                        <input type="number" name="new_price" class="form-control" step="0.01" min="0.01"
-                                               value="{{ s.current_price }}" required>
-                                        <small class="text-muted d-block mt-2">Setting a new price auto-archives to price history.</small>
-                                    </div>
-                                    <div class="modal-footer">
-                                        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                        <button type="submit" class="btn btn-sm btn-warning">Update Price</button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Edit Stock Modal -->
-                    <div class="modal fade" id="editStockModal{{ s.stock_id }}" tabindex="-1" aria-hidden="true">
-                        <div class="modal-dialog modal-dialog-centered">
-                            <div class="modal-content">
-                                <form method="POST" action="{{ url_for('admin.stock_edit', stock_id=s.stock_id) }}">
-                                    <div class="modal-header">
-                                        <h6 class="modal-title fw-bold">Edit Stock: {{ s.symbol }}</h6>
-                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                    </div>
-                                    <div class="modal-body">
-                                        <div class="mb-2">
-                                            <label class="form-label text-secondary small">Company Name</label>
-                                            <input type="text" name="company_name" class="form-control" value="{{ s.company_name }}" required>
-                                        </div>
-                                        <div class="mb-2">
-                                            <label class="form-label text-secondary small">Sector</label>
-                                            <input type="text" name="sector" class="form-control" value="{{ s.sector }}" required>
-                                        </div>
-                                        <div class="row g-2">
-                                            <div class="col-6">
-                                                <label class="form-label text-secondary small">52W High</label>
-                                                <input type="number" name="high_52w" class="form-control" step="0.01" value="{{ s.high_52w }}">
-                                            </div>
-                                            <div class="col-6">
-                                                <label class="form-label text-secondary small">52W Low</label>
-                                                <input type="number" name="low_52w" class="form-control" step="0.01" value="{{ s.low_52w }}">
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="modal-footer">
-                                        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                        <button type="submit" class="btn btn-sm btn-info">Save Changes</button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+<div class="page-head">
+  <div><h1>Listings & prices</h1><p>{{ stocks|length }} instruments. A price change fires triggers that update today's candle, the 52-week range and price alerts, then the matching engine runs.</p></div>
+  <div class="d-flex gap-2">
+    <form method="get"><input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Filter symbol"></form>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addStock"><i class="bi bi-plus-lg"></i> New listing</button>
+  </div>
+</div>
+<div class="card-x">
+  {% if stocks %}
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Symbol</th><th>Sector</th><th class="r">LTP</th><th class="r">Prev close</th><th class="r">Change</th><th class="r">52W</th><th class="r">Mkt cap (Cr)</th><th>Status</th><th class="r">Set price</th><th></th></tr></thead>
+    <tbody>{% for s in stocks %}
+      <tr>
+        <td><span class="fw-600">{{ s.symbol }}</span><div class="fs-11 muted">{{ s.company_name }}</div></td>
+        <td class="fs-12">{{ s.sector }}</td>
+        <td class="r num fw-600" data-ltp="{{ s.stock_id }}">{{ s.current_price|num }}</td>
+        <td class="r num muted">{{ s.previous_close|num }}</td>
+        <td class="r num {{ s.day_change|tone }}" data-chg-wrap="{{ s.stock_id }}"><span data-chgp="{{ s.stock_id }}">{{ s.day_change_percent|pct }}</span></td>
+        <td class="r num fs-12">{{ s.low_52w|num(0) }} – {{ s.high_52w|num(0) }}</td>
+        <td class="r num">{{ s.market_cap_cr|num(0) }}</td>
+        <td>{{ status('ACTIVE' if s.is_active else 'SUSPENDED') }}</td>
+        <td class="r">
+          <form method="post" action="{{ url_for('admin.stock_price_update', stock_id=s.stock_id) }}" class="d-flex gap-1 justify-content-end">{{ csrf() }}
+            <input class="form-control form-control-sm num" name="new_price" type="number" step="0.05" min="0.05" placeholder="{{ s.current_price|num }}" style="width: 100px" required>
+            <button class="btn btn-soft btn-sm" title="Apply price"><i class="bi bi-check2"></i></button></form>
+        </td>
+        <td class="r"><div class="dropdown">
+          <button class="btn btn-ghost btn-sm" data-bs-toggle="dropdown"><i class="bi bi-three-dots"></i></button>
+          <div class="dropdown-menu dropdown-menu-end">
+            <button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#edit{{ s.stock_id }}"><i class="bi bi-pencil"></i> Edit details</button>
+            <form method="post" action="{{ url_for('admin.stock_toggle', stock_id=s.stock_id) }}">{{ csrf() }}<input type="hidden" name="active" value="{{ '0' if s.is_active else '1' }}">
+              <button class="dropdown-item"><i class="bi bi-{{ 'pause-circle' if s.is_active else 'play-circle' }}"></i> {{ 'Suspend trading' if s.is_active else 'Resume trading' }}</button></form>
+            {% if is_super_admin %}<form method="post" action="{{ url_for('admin.stock_delete', stock_id=s.stock_id) }}" data-confirm="Delete {{ s.symbol }}? Only possible without trading history.">{{ csrf() }}
+              <button class="dropdown-item text-danger"><i class="bi bi-trash3"></i> Delete listing</button></form>{% endif %}
+          </div></div>
+          <div class="modal fade" id="edit{{ s.stock_id }}" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <form method="post" action="{{ url_for('admin.stock_edit', stock_id=s.stock_id) }}">{{ csrf() }}
+              <div class="modal-header"><h5 class="modal-title fs-15">Edit {{ s.symbol }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+              <div class="modal-body text-start">
+                <div class="mb-3"><label class="form-label">Company name</label><input class="form-control" name="company_name" value="{{ s.company_name }}" required></div>
+                <div class="mb-3"><label class="form-label">Sector</label><select class="form-select" name="sector_name">{% for sec in sectors %}<option value="{{ sec.sector_name }}" {{ 'selected' if sec.sector_name == s.sector_name }}>{{ sec.sector_name }}</option>{% endfor %}</select></div>
+                <div class="mb-3"><label class="form-label">Shares outstanding</label><input class="form-control num" name="shares_outstanding" type="number" min="0" value="{{ s.shares_outstanding }}"></div>
+              </div>
+              <div class="modal-footer"><button type="button" class="btn btn-soft" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Save</button></div>
+            </form></div></div></div>
+        </td>
+      </tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}{{ empty('buildings', 'No listings') }}{% endif %}
+  <div class="ft">Price overrides are limited to the ±20% circuit band. Deleting a listing with orders is blocked by <code>FOREIGN KEY … ON DELETE RESTRICT</code> — suspend it instead.</div>
 </div>
 
-<!-- Add New Stock Modal -->
-<div class="modal fade" id="addStockModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <form method="POST" action="{{ url_for('admin.stock_add') }}">
-                <div class="modal-header">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-plus-circle text-warning me-2"></i>Add New Stock to Registry</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="row g-2">
-                        <div class="col-5">
-                            <label class="form-label text-secondary small">Ticker Symbol</label>
-                            <input type="text" name="symbol" class="form-control text-uppercase" placeholder="e.g. ZOMATO" required>
-                        </div>
-                        <div class="col-7">
-                            <label class="form-label text-secondary small">Company Name</label>
-                            <input type="text" name="company_name" class="form-control" placeholder="Zomato Limited" required>
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label text-secondary small">Sector</label>
-                            <input type="text" name="sector" class="form-control" list="sectorList" placeholder="e.g. Technology" required>
-                            <datalist id="sectorList">
-                                {% for sec in sectors %}
-                                <option value="{{ sec }}">
-                                {% endfor %}
-                            </datalist>
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label text-secondary small">Initial Price (₹)</label>
-                            <input type="number" name="current_price" class="form-control" step="0.01" min="0.01" placeholder="0.00" required>
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label text-secondary small">52W High (₹)</label>
-                            <input type="number" name="high_52w" class="form-control" step="0.01" placeholder="Optional">
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label text-secondary small">52W Low (₹)</label>
-                            <input type="number" name="low_52w" class="form-control" step="0.01" placeholder="Optional">
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-warning fw-bold text-dark">Add to Registry</button>
-                </div>
-            </form>
-        </div>
+<div class="modal fade" id="addStock" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <form method="post" action="{{ url_for('admin.stock_add') }}">{{ csrf() }}
+    <div class="modal-header"><h5 class="modal-title fs-15">New listing</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <div class="row g-2">
+        <div class="col-5"><label class="form-label">Symbol</label><input class="form-control text-uppercase" name="symbol" maxlength="15" pattern="[A-Za-z0-9&\-]{1,15}" required></div>
+        <div class="col-7"><label class="form-label">Exchange</label><select class="form-select" name="exchange"><option>NSE</option><option>BSE</option></select></div>
+        <div class="col-12"><label class="form-label">Company name</label><input class="form-control" name="company_name" maxlength="120" required></div>
+        <div class="col-12"><label class="form-label">Sector</label><select class="form-select" name="sector_name">{% for sec in sectors %}<option value="{{ sec.sector_name }}">{{ sec.sector_name }}</option>{% endfor %}</select></div>
+        <div class="col-6"><label class="form-label">Listing price (₹)</label><input class="form-control num" name="current_price" type="number" step="0.05" min="0.05" required></div>
+        <div class="col-6"><label class="form-label">Shares outstanding</label><input class="form-control num" name="shares_outstanding" type="number" min="0" value="100000000"></div>
+      </div>
     </div>
-</div>
+    <div class="modal-footer"><button type="button" class="btn btn-soft" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">List stock</button></div>
+  </form></div></div></div>
 {% endblock %}

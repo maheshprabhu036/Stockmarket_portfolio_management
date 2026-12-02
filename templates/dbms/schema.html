@@ -1,0 +1,56 @@
+{% extends "_admin.html" %}
+{% block title %}Schema browser{% endblock %}
+{% block heading %}Data platform · Schema browser{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{{ url_for('dbms.overview') }}">Data platform</a> / Schema</div><h1>Schema browser</h1>
+  <p>Columns, keys, constraints, indexes and the exact DDL for every relation.</p></div></div>
+<div class="row g-3">
+  <div class="col-lg-3">
+    <div class="card-x"><div class="bd p-2">
+      {% for t in tables %}
+      <a class="q-item {{ 'active' if t.name == selected }}" href="{{ url_for('dbms.schema', table=t.name) }}">
+        <div class="t mono">{{ t.name }}</div><div class="c">{{ t.rows|num(0) }} rows · {{ t.columns|length }} cols · {{ t.foreign_keys|length }} FK</div></a>
+      {% endfor %}
+    </div></div>
+  </div>
+  <div class="col-lg-9">
+    {% for t in tables if t.name == selected %}
+    <div class="row g-3">
+      <div class="col-xl-6">
+        <div class="card-x h-100"><div class="hd"><h3 class="mono">{{ t.name }}</h3><span class="chip">{{ t.rows|num(0) }} rows</span></div>
+          {% for c in t.columns %}
+          <div class="schema-col">
+            <span>{% if c.pk %}<i class="bi bi-key-fill key-ico pk" title="Primary key"></i>{% elif c.fk %}<i class="bi bi-link-45deg key-ico fk" title="Foreign key"></i>{% elif c.unique %}<i class="bi bi-asterisk key-ico uk" title="Unique"></i>{% endif %}</span>
+            <span><span class="mono fw-600">{{ c.name }}</span>
+              <span class="fs-11 muted ms-1">{{ 'NOT NULL' if not c.nullable else 'NULL' }}{% if c.default is not none %} · DEFAULT {{ c.default }}{% endif %}{% if c.extra %} · {{ c.extra }}{% endif %}</span></span>
+            <span class="mono fs-11 text-accent">{{ c.type }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="col-xl-6">
+        <div class="card-x mb-3"><div class="hd"><h3><i class="bi bi-link-45deg"></i> Foreign keys</h3></div><div class="bd">
+          {% for fk in t.foreign_keys %}
+          <div class="mb-2 fs-12"><span class="mono fw-600">{{ fk.column }}</span> → <a class="mono" href="{{ url_for('dbms.schema', table=fk.ref_table) }}">{{ fk.ref_table }}({{ fk.ref_column }})</a>
+            <div><span class="chip">ON DELETE {{ fk.on_delete }}</span> <span class="chip">ON UPDATE {{ fk.on_update }}</span></div></div>
+          {% else %}<div class="muted fs-12">No foreign keys (parent table)</div>{% endfor %}
+          {% set children = [] %}
+          {% for other in tables %}{% for fk in other.foreign_keys if fk.ref_table == t.name %}{% set _ = children.append(other.name ~ '.' ~ fk.column) %}{% endfor %}{% endfor %}
+          {% if children %}<div class="mt-2 fs-12 muted">Referenced by:</div><div>{% for ch in children %}<span class="chip accent me-1 mb-1 mono">{{ ch }}</span>{% endfor %}</div>{% endif %}
+        </div></div>
+        <div class="card-x mb-3"><div class="hd"><h3><i class="bi bi-lightning"></i> Indexes</h3></div><div class="bd">
+          {% for i in t.indexes %}<div class="d-flex justify-content-between fs-12 mb-1"><span class="mono">{{ i.name }}</span>
+            <span>{% if i.unique %}<span class="chip violet">UNIQUE</span>{% endif %} <span class="mono muted">({{ i.columns|join(', ') }})</span></span></div>
+          {% else %}<div class="muted fs-12">No secondary indexes</div>{% endfor %}
+        </div></div>
+        <div class="card-x"><div class="hd"><h3><i class="bi bi-check2-circle"></i> CHECK constraints</h3></div><div class="bd">
+          {% for c in t.checks %}<div class="fs-12 mb-2"><span class="mono fw-600">{{ c.name }}</span><div class="mono muted fs-11">{{ c.clause }}</div></div>
+          {% else %}<div class="muted fs-12">None</div>{% endfor %}
+        </div></div>
+      </div>
+      <div class="col-12"><div class="card-x"><div class="hd"><h3><i class="bi bi-code-slash"></i> DDL</h3></div><div class="bd"><pre class="code">{{ t.ddl }}</pre></div></div></div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

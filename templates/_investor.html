@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block body %}
+{% set td = terminal_data() %}
+{% set ms = market_status() %}
+{% set ep = request.endpoint or '' %}
+<header class="topbar">
+  <a href="{{ url_for('landing') }}" class="brand">
+    <span class="brand-mark"><i class="bi bi-activity"></i></span>
+    <span>StockPulse<small>PAPER TRADING</small></span>
+  </a>
+  <div class="index-chip">
+    <span class="label">{{ td.index.name }}</span>
+    <span><span class="value num" data-index-value>{{ td.index.value|num }}</span>
+      <span class="chg num {{ td.index.change|tone }}" data-index-chg>{{ td.index.change|signed(2, False) }} ({{ td.index.change_percent|pct }})</span></span>
+  </div>
+  <span class="market-pill {% if ms.status != 'OPEN' %}closed{% endif %}" data-market-status title="Market status (simulated)">
+    <span class="dot"></span><span data-market-label>{{ 'MARKET OPEN' if ms.status == 'OPEN' else 'MARKET CLOSED' }}</span>
+  </span>
+
+  <nav class="mainnav">
+    {% if is_investor %}
+    <a href="{{ url_for('dashboard.index') }}" class="{{ 'active' if ep == 'dashboard.index' }}"><i class="bi bi-grid-1x2"></i><span>Dashboard</span></a>
+    <a href="{{ url_for('trade.orders') }}" class="{{ 'active' if ep == 'trade.orders' }}"><i class="bi bi-receipt"></i><span>Orders</span></a>
+    <a href="{{ url_for('portfolio.index') }}" class="{{ 'active' if ep == 'portfolio.index' }}"><i class="bi bi-briefcase"></i><span>Holdings</span></a>
+    <a href="{{ url_for('funds.index') }}" class="{{ 'active' if ep == 'funds.index' }}"><i class="bi bi-wallet2"></i><span>Funds</span></a>
+    {% endif %}
+    <a href="{{ url_for('market.index') }}" class="{{ 'active' if ep.startswith('market.') }}"><i class="bi bi-bar-chart-line"></i><span>Market</span></a>
+    <a href="{{ url_for('diagram_view') }}" class="{{ 'active' if ep == 'diagram_view' }}"><i class="bi bi-bezier2"></i><span>Diagram</span></a>
+    {% if is_investor %}
+    <a href="{{ url_for('reports.index') }}" class="{{ 'active' if ep.startswith('reports.') or ep == 'transactions.index' }}"><i class="bi bi-file-earmark-bar-graph"></i><span>Reports</span></a>
+    {% endif %}
+  </nav>
+
+  <div class="top-actions">
+    <div class="search-trigger" data-open-palette role="button" tabindex="0">
+      <i class="bi bi-search"></i><span class="lbl">Search stocks</span><kbd>Ctrl K</kbd>
+    </div>
+    {% if is_investor %}
+    <a href="{{ url_for('watchlist.alerts') }}" class="icon-btn" title="Price alerts">
+      <i class="bi bi-bell"></i>
+      <span class="badge-dot" data-unread {% if not unread_alerts %}hidden{% endif %}>{{ unread_alerts }}</span>
+    </a>
+    {% endif %}
+    <button class="icon-btn" data-theme-toggle title="Toggle light / dark"><i class="bi bi-moon-stars"></i></button>
+    {% if current_user %}
+    <div class="dropdown">
+      <button class="btn btn-ghost p-0 d-flex align-items-center gap-2" data-bs-toggle="dropdown" aria-label="Account menu">
+        <span class="avatar {{ 'admin' if is_admin }}">{{ current_user.name|initials }}</span>
+      </button>
+      <div class="dropdown-menu dropdown-menu-end" style="min-width: 250px">
+        <div class="px-2 py-2">
+          <div class="fw-600">{{ current_user.name }}</div>
+          <div class="fs-12 muted">{{ current_user.email }}</div>
+          {% if is_investor %}<div class="mt-2 fs-12">Available cash <b class="num" data-cash>{{ current_user.cash_balance|inr }}</b></div>{% endif %}
+        </div>
+        <div class="dropdown-divider"></div>
+        {% if is_investor %}
+        <a class="dropdown-item" href="{{ url_for('auth.profile') }}"><i class="bi bi-person"></i> Profile & security</a>
+        <a class="dropdown-item" href="{{ url_for('watchlist.index') }}"><i class="bi bi-star"></i> Watchlist</a>
+        <a class="dropdown-item" href="{{ url_for('watchlist.alerts') }}"><i class="bi bi-bell"></i> Price alerts</a>
+        <a class="dropdown-item" href="{{ url_for('transactions.index') }}"><i class="bi bi-clock-history"></i> Trade book</a>
+        <a class="dropdown-item" href="{{ url_for('dashboard.leaderboard') }}"><i class="bi bi-trophy"></i> Leaderboard</a>
+        <a class="dropdown-item" href="{{ url_for('auth.change_password_view') }}"><i class="bi bi-key"></i> Change password</a>
+        {% else %}
+        <a class="dropdown-item" href="{{ url_for('admin.dashboard') }}"><i class="bi bi-shield-lock"></i> Admin Console</a>
+        {% endif %}
+        <div class="dropdown-divider"></div>
+        <form method="post" action="{{ url_for('auth.logout') }}">{{ csrf() }}
+          <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right"></i> Sign out</button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <a href="{{ url_for('auth.login') }}" class="btn btn-soft btn-sm">Sign in</a>
+    <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Open account</a>
+    {% endif %}
+  </div>
+</header>
+
+<div class="ticker-tape" aria-hidden="true">
+  <div class="ticker-track">
+    {% for rep in range(2) %}{% for q in td.ticker %}
+    <a class="ticker-item" href="{{ url_for('market.detail', stock_id=q.stock_id) }}">
+      <b>{{ q.symbol }}</b>
+      <span class="num" data-ltp="{{ q.stock_id }}">{{ q.current_price|num }}</span>
+      <span class="num {{ q.day_change|tone }}" data-chg-wrap="{{ q.stock_id }}"><span data-chgp="{{ q.stock_id }}">{{ q.day_change_percent|pct }}</span></span>
+    </a>
+    {% endfor %}{% endfor %}
+  </div>
+</div>
+
+<div class="terminal">
+  <aside class="rail">
+    <div class="rail-head">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="fw-600">Watchlist</span>
+        <span class="fs-11 muted">{{ td.watchlist|length }} / 50</span>
+      </div>
+      {% if is_investor %}
+      <div class="rail-search">
+        <i class="bi bi-search"></i>
+        <input class="form-control form-control-sm" id="railSearch" placeholder="Search &amp; add e.g. INFY, bank" autocomplete="off">
+        <div class="rail-results" id="railResults"></div>
+      </div>
+      {% endif %}
+    </div>
+    <div class="rail-list" id="railList">
+      {% if not is_investor %}
+        <div class="empty"><i class="bi bi-star"></i><h4>Your watchlist</h4>
+          <p>{% if current_user %}Admin accounts don't trade.{% else %}Sign in to track stocks and trade in one click.{% endif %}</p>
+          {% if not current_user %}<a class="btn btn-primary btn-sm" href="{{ url_for('auth.login') }}">Sign in</a>{% endif %}</div>
+      {% elif not td.watchlist %}
+        <div class="empty"><i class="bi bi-star"></i><h4>Watchlist is empty</h4><p>Search above to add stocks.</p></div>
+      {% endif %}
+      {% for w in td.watchlist %}
+      <div class="wl-item" data-href="{{ url_for('market.detail', stock_id=w.stock_id) }}">
+        <div><span class="sym">{{ w.symbol }}</span><span class="exch">{{ w.exchange }}</span>
+          <div class="name">{{ w.company_name }}</div></div>
+        <div>
+          <div class="ltp num {{ w.day_change|tone }}" data-ltp="{{ w.stock_id }}" data-tone-ltp>{{ w.current_price|num }}</div>
+          <div class="chg num {{ w.day_change|tone }}" data-chg-wrap="{{ w.stock_id }}"><span data-chg="{{ w.stock_id }}">{{ w.day_change|signed(2, False) }}</span>
+            <span data-chgp="{{ w.stock_id }}">({{ w.day_change_percent|pct }})</span></div>
+        </div>
+        <div class="wl-actions">
+          <button class="btn-b" title="Buy" data-order="BUY" data-stock-id="{{ w.stock_id }}" data-symbol="{{ w.symbol }}" data-name="{{ w.company_name }}" data-price="{{ w.current_price }}" data-held="{{ td.held.get(w.stock_id, 0) }}">B</button>
+          <button class="btn-s" title="Sell" data-order="SELL" data-stock-id="{{ w.stock_id }}" data-symbol="{{ w.symbol }}" data-name="{{ w.company_name }}" data-price="{{ w.current_price }}" data-held="{{ td.held.get(w.stock_id, 0) }}">S</button>
+          <button class="btn-ghost-sm" title="Remove from watchlist" data-watch-toggle="{{ w.stock_id }}" data-remove-row><i class="bi bi-trash3"></i></button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="rail-foot">
+      <span><i class="bi bi-database"></i> {{ db_label }}</span>
+      <span data-last-update>live</span>
+    </div>
+  </aside>
+
+  <main class="content">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<div class="footer-bar">
+  <span>StockPulse · simulated prices, not investment advice.</span>
+  <span class="sql-pill">{% set st = sql_stats() %}{{ st.count }} SQL queries · {{ st.ms }} ms DB · {{ db_label }}</span>
+</div>
+
+{% include "_order_modal.html" %}
+{% include "_palette.html" %}
+{% endblock %}

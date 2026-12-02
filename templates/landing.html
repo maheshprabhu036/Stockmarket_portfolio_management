@@ -1,165 +1,298 @@
 {% extends "base.html" %}
+{% block title %}Paper trading on a database you can inspect{% endblock %}
+{% block body %}
+{% set idx = overview.index %}
+{% set hero = index_chart(365, 1600, 420) %}
+{% set spark = index_chart(30, 120, 40) %}
+{% set ms = market_status() %}
+<div class="home">
 
-{% block title %}Stock Market Portfolio Management System - Home{% endblock %}
-{% block page_title %}Stock Market Portfolio Management System{% endblock %}
-
-{% block content %}
-<div class="container py-4">
-    <!-- Main Hero Banner -->
-    <div class="card-custom p-4 p-md-5 mb-4 text-center">
-        <span class="badge bg-primary text-uppercase px-3 py-2 mb-3">Academic DBMS Laboratory Project</span>
-        <h1 class="h2 fw-bold text-white mb-3">
-            Stock Market Portfolio Management System
-        </h1>
-        <p class="text-secondary mx-auto mb-4" style="max-width: 760px;">
-            A full-stack financial portfolio tracking and paper-trading application built on 
-            Python Flask and MySQL 8.0+. Demonstrating 1NF, 2NF, 3NF normalization, InnoDB ACID transactions, 
-            stored procedures, triggers, views, and role-based access control.
-        </p>
-        <div class="d-flex justify-content-center gap-2 flex-wrap">
-            <a href="{{ url_for('auth.register') }}" class="btn btn-primary px-4">
-                <i class="bi bi-person-plus me-1"></i> Register Account
-            </a>
-            <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light px-4">
-                <i class="bi bi-box-arrow-in-right me-1"></i> User Login
-            </a>
-            <a href="{{ url_for('market.index') }}" class="btn btn-outline-secondary px-4">
-                <i class="bi bi-shop me-1"></i> View Stocks
-            </a>
-        </div>
+  <nav class="pill-nav" aria-label="Primary">
+    <a href="{{ url_for('landing') }}" class="brand"><span class="brand-mark"><i class="bi bi-activity"></i></span><span>StockPulse</span></a>
+    <div class="links">
+      <a href="#desk">Platform</a>
+      <a href="#trace">How orders run</a>
+      <a href="#database">Database</a>
+      <a href="{{ url_for('diagram_view') }}">Diagram</a>
+      <a href="{{ url_for('market.index') }}">Market</a>
     </div>
-
-    <!-- Credentials Card for Evaluation -->
-    <div class="card-custom p-4 mb-4">
-        <h5 class="fw-bold text-white mb-3"><i class="bi bi-key me-2"></i>Evaluation Test Accounts</h5>
-        <div class="row g-3">
-            <div class="col-md-4">
-                <div class="p-3 bg-dark rounded border border-secondary small h-100">
-                    <strong class="text-white d-block mb-1">Super Administrator:</strong>
-                    <div class="text-secondary">Email: <code class="text-warning">superadmin@stockpulse.com</code></div>
-                    <div class="text-secondary">Password: <code class="text-warning">Admin@123</code></div>
-                    <span class="badge bg-danger mt-2">Full System & Role Authority</span>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="p-3 bg-dark rounded border border-secondary small h-100">
-                    <strong class="text-white d-block mb-1">Compliance Administrator:</strong>
-                    <div class="text-secondary">Email: <code class="text-warning">admin@stockpulse.com</code></div>
-                    <div class="text-secondary">Password: <code class="text-warning">Admin@123</code></div>
-                    <span class="badge bg-warning text-dark mt-2">Stock & Transaction Oversight</span>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="p-3 bg-dark rounded border border-secondary small h-100">
-                    <strong class="text-white d-block mb-1">Standard Investor:</strong>
-                    <div class="text-secondary">Email: <code class="text-warning">aravind@gmail.com</code></div>
-                    <div class="text-secondary">Password: <code class="text-warning">Password@123</code></div>
-                    <span class="badge bg-primary mt-2">Pre-Loaded Active Portfolio</span>
-                </div>
-            </div>
-        </div>
+    <div class="ms-auto d-flex gap-2 align-items-center">
+      <button class="icon-btn" data-theme-toggle aria-label="Toggle appearance"><i class="bi bi-moon-stars"></i></button>
+      <a href="{{ url_for('auth.login') }}" class="btn btn-soft">Sign in</a>
+      <a href="{{ url_for('auth.register') }}" class="btn btn-ink">Open account</a>
     </div>
+  </nav>
 
-    <!-- Architecture & Features Grid -->
-    <h5 class="fw-bold text-white mb-3"><i class="bi bi-layers me-2"></i>System Architecture</h5>
-    <div class="row g-3 mb-4">
-        <div class="col-md-4">
-            <div class="card-custom h-100 p-4">
-                <div class="stat-icon bg-primary bg-opacity-25 text-primary mb-3">
-                    <i class="bi bi-shield-check"></i>
-                </div>
-                <h6 class="fw-bold text-white">ACID Transactions & Locking</h6>
-                <p class="text-secondary small mb-0">
-                    Order execution runs inside InnoDB transactions using START TRANSACTION, SELECT ... FOR UPDATE row locks, and COMMIT / ROLLBACK semantics.
-                </p>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card-custom h-100 p-4">
-                <div class="stat-icon bg-success bg-opacity-25 text-success mb-3">
-                    <i class="bi bi-wallet2"></i>
-                </div>
-                <h6 class="fw-bold text-white">Paper Trading Wallet</h6>
-                <p class="text-secondary small mb-0">
-                    Simulated cash wallet enforcing non-negative balance constraints. Automatic weighted average purchase price calculation on buy orders.
-                </p>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card-custom h-100 p-4">
-                <div class="stat-icon bg-info bg-opacity-25 text-info mb-3">
-                    <i class="bi bi-diagram-3"></i>
-                </div>
-                <h6 class="fw-bold text-white">Relational Normalization (3NF)</h6>
-                <p class="text-secondary small mb-0">
-                    Decomposed across 10 relational tables eliminating insertion, update, and deletion anomalies with verified foreign key integrity.
-                </p>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card-custom h-100 p-4">
-                <div class="stat-icon bg-warning bg-opacity-25 text-warning mb-3">
-                    <i class="bi bi-pie-chart"></i>
-                </div>
-                <h6 class="fw-bold text-white">Chart.js Visual Analytics</h6>
-                <p class="text-secondary small mb-0">
-                    Real-time sector weightage donut charts, asset allocation bar charts, and historical price trend lines rendered dynamically.
-                </p>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card-custom h-100 p-4">
-                <div class="stat-icon bg-danger bg-opacity-25 text-danger mb-3">
-                    <i class="bi bi-journal-text"></i>
-                </div>
-                <h6 class="fw-bold text-white">Automated Triggers & Audits</h6>
-                <p class="text-secondary small mb-0">
-                    Database triggers maintain price history ticks, prevent negative balances, and log state changes into the Audit_Log table.
-                </p>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card-custom h-100 p-4">
-                <div class="stat-icon bg-secondary bg-opacity-25 text-white mb-3">
-                    <i class="bi bi-file-earmark-spreadsheet"></i>
-                </div>
-                <h6 class="fw-bold text-white">Financial Statement Exports</h6>
-                <p class="text-secondary small mb-0">
-                    Generate and download 6 financial reports including Complete Transactions, BUY/SELL Orders, Portfolio Holdings, and Stock-Wise Investment in CSV and printable formats.
-                </p>
-            </div>
-        </div>
+  <!-- Attention -->
+  <header class="hero-c">
+    <h1 data-hero>
+      Trade the Indian market
+      <span class="inline-chip" aria-label="{{ idx.name }} index {{ idx.value|num }}">
+        {% if spark %}<svg viewBox="0 0 {{ spark.width }} {{ spark.height }}" preserveAspectRatio="none" aria-hidden="true">
+          <path d="{{ spark.line }}" fill="none" stroke="{{ 'var(--up)' if idx.change >= 0 else 'var(--down)' }}" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>{% endif %}
+        <span class="sym">{{ idx.name }}</span>
+        <span class="num" data-index-value>{{ idx.value|num }}</span>
+      </span>
+      on a database you can inspect.
+    </h1>
+    <p class="lead-x">A complete brokerage terminal with ₹1,00,000 of virtual cash. Every order runs as one ACID transaction, and you can open the SQL behind each one.</p>
+    <div class="ctas">
+      <a href="{{ url_for('auth.register') }}" class="btn btn-ink btn-lg">Open a free account</a>
+      <a href="{{ url_for('market.index') }}" class="btn btn-soft btn-lg">View the live market</a>
     </div>
+    {% if hero %}
+    <div class="hero-chart" aria-hidden="true">
+      <svg viewBox="0 0 {{ hero.width }} {{ hero.height }}" preserveAspectRatio="none">
+        <path d="{{ hero.area }}" fill="var(--accent-soft)"/>
+        <path class="hero-line" d="{{ hero.line }}" fill="none" stroke="var(--accent)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+      </svg>
+    </div>
+    {% endif %}
+  </header>
 
-    <!-- Tech Stack Summary -->
-    <div class="card-custom p-4">
-        <h6 class="fw-bold text-white mb-3"><i class="bi bi-hdd-network me-2"></i>Technology Stack</h6>
-        <div class="row g-2 text-center text-secondary small">
-            <div class="col-6 col-md-2 p-2 border border-secondary rounded">
-                <strong class="text-white d-block">Python Flask</strong>
-                <span>Backend Framework</span>
-            </div>
-            <div class="col-6 col-md-2 p-2 border border-secondary rounded">
-                <strong class="text-white d-block">MySQL 8.0+</strong>
-                <span>Relational Database</span>
-            </div>
-            <div class="col-6 col-md-2 p-2 border border-secondary rounded">
-                <strong class="text-white d-block">Bootstrap 5</strong>
-                <span>Responsive Frontend</span>
-            </div>
-            <div class="col-6 col-md-2 p-2 border border-secondary rounded">
-                <strong class="text-white d-block">Chart.js</strong>
-                <span>Data Visualization</span>
-            </div>
-            <div class="col-6 col-md-2 p-2 border border-secondary rounded">
-                <strong class="text-white d-block">Werkzeug</strong>
-                <span>Password Hashing</span>
-            </div>
-            <div class="col-6 col-md-2 p-2 border border-secondary rounded">
-                <strong class="text-white d-block">CSV & Print</strong>
-                <span>Reporting Engine</span>
-            </div>
-        </div>
+  <div class="marquee" aria-label="Listed stocks">
+    <div class="marquee-track">
+      {% for rep in range(2) %}{% for q in ticker %}
+      <a class="marquee-item" href="{{ url_for('market.detail', stock_id=q.stock_id) }}" {% if rep %}aria-hidden="true" tabindex="-1"{% endif %}>
+        <span class="sym">{{ q.symbol }}</span>
+        <span class="num" data-ltp="{{ q.stock_id }}">{{ q.current_price|num }}</span>
+        <span class="num {{ q.day_change|tone }}" data-chg-wrap="{{ q.stock_id }}"><span data-chgp="{{ q.stock_id }}">{{ q.day_change_percent|pct }}</span></span>
+      </a>
+      {% endfor %}{% endfor %}
     </div>
+  </div>
+
+  <!-- Interest -->
+  <section class="h-section" id="desk">
+    <div class="h-wrap">
+      <h2 class="h-title" data-reveal>One account. The whole trading desk.</h2>
+      <p class="h-lead" data-reveal>Market and limit orders, live P&amp;L, alerts, a funds ledger and statements, laid out like the terminals professionals use every day.</p>
+
+      <div class="bento">
+        <article class="cell span-2x2">
+          <div class="txt">
+            <h3>Charts computed in SQL</h3>
+            <p>Daily candles come from the price-history table; the 20-day moving average is a window function, <code>AVG() OVER (ROWS 19 PRECEDING)</code>.</p>
+          </div>
+          {% if candles %}
+          <div class="media">
+            <svg viewBox="0 0 {{ candles.width }} {{ candles.height }}" preserveAspectRatio="none" style="width: 100%; height: 100%; min-height: 300px; display: block" role="img"
+                 aria-label="{{ featured.symbol }} daily candles, last {{ candles.candles|length }} sessions">
+              {% for c in candles.candles %}
+              <line x1="{{ c.cx }}" x2="{{ c.cx }}" y1="{{ c.hi }}" y2="{{ c.lo }}" stroke="{{ 'var(--up)' if c.up else 'var(--down)' }}" stroke-width="1" vector-effect="non-scaling-stroke"/>
+              <rect x="{{ c.x }}" y="{{ c.top }}" width="{{ c.w }}" height="{{ c.h }}" fill="{{ 'var(--up)' if c.up else 'var(--down)' }}"/>
+              {% endfor %}
+              {% if candles.sma %}<path d="{{ candles.sma }}" fill="none" stroke="#B7791F" stroke-width="1.6" vector-effect="non-scaling-stroke"/>{% endif %}
+            </svg>
+            <div class="position-absolute" style="left: 24px; top: 6px">
+              <div class="fw-700">{{ featured.symbol }} <span class="muted fw-normal fs-12">{{ featured.company_name }}</span></div>
+              <div class="num fs-15">₹<span data-ltp="{{ featured.stock_id }}">{{ featured.current_price|num }}</span>
+                <span class="fs-12 {{ featured.day_change|tone }}" data-chg-wrap="{{ featured.stock_id }}"><span data-chgp="{{ featured.stock_id }}">{{ featured.day_change_percent|pct }}</span></span></div>
+            </div>
+          </div>
+          {% endif %}
+        </article>
+
+        <article class="cell">
+          <div class="txt"><h3>Market and limit orders</h3><p>Limit orders wait in the book until the matching engine can fill them.</p></div>
+          <div class="media d-flex align-items-end">
+            <div class="mock-ticket w-100">
+              <div class="mh"><span>BUY {{ featured.symbol if featured else 'RELIANCE' }}</span><span>LIMIT</span></div>
+              <div class="mb">
+                <div class="mrow"><span>Quantity</span><span class="num">10</span></div>
+                <div class="mrow"><span>Limit price</span><span class="num">{{ ((featured.current_price * 0.99) if featured else 2900)|num }}</span></div>
+                <div class="mrow"><span>Brokerage</span><span class="num">₹20.00 max</span></div>
+                <div class="mrow fw-600" style="color: var(--text)"><span>Status</span><span class="status PENDING">PENDING</span></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="cell">
+          <div class="txt"><h3>Alerts fired by triggers</h3><p>No polling job: a trigger marks the alert the moment a price crosses it.</p></div>
+          <div class="media" style="margin-top: 12px">
+            {% for a in alerts %}
+            <div class="alert-row"><span><b>{{ a.symbol }}</b> <span class="muted">{{ a.alert_condition|lower }}</span></span><span class="num">{{ a.target_price|num }}</span></div>
+            {% else %}
+            <div class="alert-row muted">No active alerts right now</div>
+            {% endfor %}
+          </div>
+        </article>
+
+        <article class="cell span-3">
+          <div class="txt"><h3>Every rupee on a ledger</h3>
+            <p>Deposits, trades and adjustments are append-only rows. A view proves each wallet equals the sum of its ledger.</p></div>
+          <div class="ledger-strip" style="margin-top: 22px">
+            <div><div class="k">Ledger entries</div><div class="v">{{ stats.ledger_entries|num(0) }}</div></div>
+            <div><div class="k">Accounts reconciled</div><div class="v {{ 'up' if stats.balanced == stats.accounts else 'down' }}">{{ stats.balanced }}/{{ stats.accounts }}</div></div>
+            <div><div class="k">Trades recorded</div><div class="v">{{ stats.trades|num(0) }}</div></div>
+            <div><div class="k">Saved reports in the query console</div><div class="v">{{ stats.queries }}</div></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Desire: pinned walkthrough -->
+  <section class="h-section" id="trace" style="background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border)">
+    <div class="h-wrap pin-split">
+      <div class="pin-left">
+        <h2 class="h-title">What happens in the milliseconds after you press Buy.</h2>
+        <p class="h-lead">Five steps, one transaction. If any rule fails, the fill rolls back to a savepoint and the order is recorded as rejected, so the books never disagree.</p>
+        <div class="step-progress"><span data-step-progress></span></div>
+        <a class="btn btn-soft mt-4" href="{{ url_for('admin.login', next=url_for('dbms.sql_lab')) }}">Open the query console</a>
+      </div>
+      <div>
+        {% for n, title, text, sql in (
+          ('1', 'Open a transaction', 'The write lock is taken up front, so two orders can never spend the same rupee.', 'BEGIN IMMEDIATE TRANSACTION;   -- MySQL: START TRANSACTION'),
+          ('2', 'Record the order', 'The order exists before it is filled. If the fill fails, it stays on file as REJECTED.', "INSERT INTO Orders (user_id, stock_id, order_side, order_type, quantity, status)\nVALUES (3, 1, 'BUY', 'MARKET', 2, 'PENDING');\nSAVEPOINT before_fill;"),
+          ('3', 'Lock the wallet and the holding', 'Row locks stop a concurrent request from changing the balance mid-trade.', 'SELECT cash_balance FROM Users WHERE user_id = 3 FOR UPDATE;\nSELECT total_quantity, average_buy_price FROM Portfolio\nWHERE user_id = 3 AND stock_id = 1 FOR UPDATE;'),
+          ('4', 'Move money and shares', 'Cash, trade book, cost basis and cash ledger change together, or not at all.', "UPDATE Users SET cash_balance = cash_balance - 5892.77 WHERE user_id = 3;\nINSERT INTO Transactions (...) VALUES (...);\nUPDATE Portfolio SET total_quantity = 22, average_buy_price = 2870.95 ...;\nINSERT INTO Fund_Transactions (txn_type, direction, amount) VALUES ('TRADE_BUY', 'DEBIT', 5892.77);"),
+          ('5', 'Commit, or roll back to the savepoint', 'Insufficient funds or an oversell undoes step 4 only; the rejection itself is committed.', "UPDATE Orders SET status = 'EXECUTED', executed_price = 2945.50 WHERE order_id = 28;\nCOMMIT;   -- or: ROLLBACK TO SAVEPOINT before_fill;"),
+        ) %}
+        <article class="step" data-step>
+          <div class="n">Step {{ n }} of 5</div>
+          <h3>{{ title }}</h3>
+          <p>{{ text }}</p>
+          <pre>{{ sql }}</pre>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Desire: stacked database cards -->
+  <section class="h-section" id="database">
+    <div class="h-wrap">
+      <h2 class="h-title" data-reveal>Built like a database course. Run like a brokerage.</h2>
+      <p class="h-lead" data-reveal>The figures below are read from the live catalog each time this page loads.</p>
+      <div class="stack">
+        {% for figure, unit, title, text, points in (
+          (stats.tables, 'relations in third normal form', 'A normalised schema', 'Cleanly partitioned into 9 3NF/BCNF tables (3 per team domain): derived values such as day change, market cap and P&L are computed in views, and Portfolio links Users and Stocks with composite unique keys.', ['Primary, foreign, unique and CHECK constraints', 'RESTRICT, CASCADE and SET NULL chosen per relationship', 'B-tree indexes verified with EXPLAIN']),
+          (stats.triggers, 'triggers', 'Rules enforced inside the database', 'The trade book, cash ledger and audit trail refuse UPDATE and DELETE. Price changes maintain the daily candle and fire alerts. Orders follow a state machine.', ['Immutable, append-only ledgers', 'Automatic role assignment on sign-up', 'Negative balances and short sales rejected']),
+          (stats.views, 'views', 'Analytics written in SQL', 'Leaderboards rank with RANK and DENSE_RANK, statements carry a running balance from SUM() OVER, and charts get moving averages from sliding window frames.', ['Window functions, CTEs and recursive CTEs', 'UNION, INTERSECT and EXCEPT', 'Correlated and nested subqueries']),
+          (stats.balanced ~ '/' ~ stats.accounts, 'accounts reconciled right now', 'Integrity you can prove', 'Reconciliation views check that every wallet equals its ledger and every holding equals its trades. Transaction health checks replay rollback, locking and savepoints live.', ['Read-only SQL console for administrators', 'Credential columns masked at the engine level', 'Every admin action written to the audit trail']),
+        ) %}
+        <article class="stack-card">
+          <div class="figure">{{ figure }}<small>{{ unit }}</small></div>
+          <div>
+            <h3>{{ title }}</h3>
+            <p>{{ text }}</p>
+            <ul>{% for p in points %}<li>{{ p }}</li>{% endfor %}</ul>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Roles -->
+  <section class="h-section" style="padding-top: 40px">
+    <div class="h-wrap roles">
+      <div>
+        <h2 class="h-title" data-reveal>Three roles. One database.</h2>
+        <p class="h-lead" data-reveal>Investors and staff sign in through separate portals. Roles are re-read from the database on every request.</p>
+      </div>
+      <div data-roles>
+        <div class="role-faces" aria-hidden="true">
+          <span class="avatar on">IN</span><span class="avatar">CA</span><span class="avatar admin">SA</span>
+        </div>
+        {% for quote, who, email, password in (
+          ('Place market and limit orders, set price alerts, and download a statement that reconciles to the rupee.', 'Investor', 'aravind@gmail.com', 'Password@123'),
+          ('Suspend an account, credit funds through the ledger, and read an audit trail that nobody can edit.', 'Compliance admin', 'admin@stockpulse.com', 'Admin@123'),
+          ('Promote staff, open and close the market, and query the live schema from a read-only console.', 'Super admin', 'superadmin@stockpulse.com', 'Admin@123'),
+        ) %}
+        <div class="role-slide {{ 'on' if loop.first }}" data-role-slide>
+          <blockquote>{{ quote }}</blockquote>
+          <div class="who">{{ who }}</div>
+          {% if demo_mode %}<div class="creds">{{ email }} · {{ password }}</div>{% endif %}
+        </div>
+        {% endfor %}
+        <div class="role-nav">
+          <button class="icon-btn" data-role-prev aria-label="Previous role"><i class="bi bi-arrow-left"></i></button>
+          <button class="icon-btn" data-role-next aria-label="Next role"><i class="bi bi-arrow-right"></i></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Action -->
+  <section class="h-cta">
+    <h2 data-reveal>Your ₹1,00,000 is waiting.</h2>
+    <div class="d-flex gap-3 justify-content-center flex-wrap">
+      <a href="{{ url_for('auth.register') }}" class="btn btn-ink btn-lg">Open a free account</a>
+      <a href="{{ url_for('auth.login') }}" class="btn btn-soft btn-lg">Sign in</a>
+    </div>
+    <p class="muted fs-13 mt-4 mb-0">Simulated prices for education. Not investment advice.</p>
+  </section>
+
+  <footer class="h-footer">
+    <div class="cols">
+      <div>
+        <a href="{{ url_for('landing') }}" class="brand mb-2" style="display: inline-flex"><span class="brand-mark"><i class="bi bi-activity"></i></span><span>StockPulse</span></a>
+        <p class="muted fs-13" style="max-width: 320px">A paper-trading platform running on {{ db_label }}.</p>
+        <span class="market-pill {% if ms.status != 'OPEN' %}closed{% endif %}" data-market-status><span class="dot"></span><span data-market-label>{{ 'MARKET OPEN' if ms.status == 'OPEN' else 'MARKET CLOSED' }}</span></span>
+      </div>
+      <div><h4>Platform</h4><a href="{{ url_for('market.index') }}">Live market</a><a href="{{ url_for('auth.register') }}">Open account</a><a href="{{ url_for('auth.login') }}">Sign in</a></div>
+      <div><h4>Database</h4><a href="#trace">Order transaction</a><a href="#database">Schema and triggers</a><a href="{{ url_for('admin.login') }}">Data platform (admin)</a></div>
+      <div><h4>Staff</h4><a href="{{ url_for('admin.login') }}">Admin console</a><a href="{{ url_for('auth.forgot_password') }}">Reset password</a></div>
+    </div>
+  </footer>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script>
+  (function () {
+    // Roles carousel (keyboard and button driven)
+    const root = document.querySelector('[data-roles]');
+    if (root) {
+      const slides = root.querySelectorAll('[data-role-slide]');
+      const faces = root.querySelectorAll('.role-faces .avatar');
+      let i = 0;
+      const show = (n) => {
+        i = (n + slides.length) % slides.length;
+        slides.forEach((s, k) => s.classList.toggle('on', k === i));
+        faces.forEach((f, k) => f.classList.toggle('on', k === i));
+      };
+      root.querySelector('[data-role-prev]').addEventListener('click', () => show(i - 1));
+      root.querySelector('[data-role-next]').addEventListener('click', () => show(i + 1));
+    }
+
+    const steps = Array.from(document.querySelectorAll('[data-step]'));
+    const bar = document.querySelector('[data-step-progress]');
+    const setStep = (k) => {
+      steps.forEach((s, j) => s.classList.toggle('is-active', j === k));
+      if (bar) bar.style.width = ((k + 1) * 100 / steps.length) + '%';
+    };
+
+    if (!window.gsap || !window.ScrollTrigger) { setStep(0); return; }
+    gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia();
+
+    // Full motion only when the visitor has not asked for less, and on wide screens
+    mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1101px)', () => {
+      ScrollTrigger.create({ trigger: '.pin-split', start: 'top 120px', end: 'bottom bottom', pin: '.pin-left', pinSpacing: false });
+      steps.forEach((s, k) => ScrollTrigger.create({
+        trigger: s, start: 'top 62%', end: 'bottom 38%',
+        onEnter: () => setStep(k), onEnterBack: () => setStep(k),
+      }));
+      const cards = gsap.utils.toArray('.stack-card');
+      cards.forEach((card, k) => {
+        if (k === cards.length - 1) return;
+        gsap.to(card, { scale: 0.94, opacity: 0.5, ease: 'none',
+          scrollTrigger: { trigger: cards[k + 1], start: 'top bottom', end: 'top 110px', scrub: true } });
+      });
+      gsap.utils.toArray('[data-reveal]').forEach((el) => gsap.from(el, {
+        y: 18, opacity: 0, duration: 0.6, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' },
+      }));
+      gsap.from('[data-hero]', { y: 14, opacity: 0, duration: 0.7, ease: 'power3.out' });
+    });
+
+    // Reduced motion or narrow screens: no pinning, no scrubbing, steps simply readable
+    mm.add('(prefers-reduced-motion: reduce), (max-width: 1100px)', () => { setStep(0); });
+  })();
+</script>
 {% endblock %}

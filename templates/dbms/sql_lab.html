@@ -1,0 +1,52 @@
+{% extends "_admin.html" %}
+{% block title %}Query console{% endblock %}
+{% block heading %}Data platform · Query console{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{{ url_for('dbms.overview') }}">Data platform</a> / Query console</div><h1>Query console</h1>
+  <p>Run a saved report or write ad-hoc SQL. Runs on a <b>read-only</b> connection · SELECT / WITH / EXPLAIN only · credential columns masked · {{ 'MySQL' if db_mode == 'mysql' else 'SQLite' }} dialect.</p></div></div>
+<div class="row g-3">
+  <div class="col-xl-3">
+    <div class="card-x"><div class="bd p-2 q-list" id="qList">
+      {% for cat, items in gallery.items() %}
+      <div class="q-cat">{{ cat }}</div>
+      {% for q in items %}
+      <div class="q-item" data-qid="{{ q.id }}"><div class="t">{{ q.title }}</div></div>
+      {% endfor %}
+      {% endfor %}
+    </div></div>
+  </div>
+  <div class="col-xl-9">
+    <div class="card-x mb-3">
+      <div class="hd">
+        <div><h3 id="qTitle"><i class="bi bi-terminal"></i> Query editor</h3><div class="fs-12 muted mt-1" id="qDesc">Choose a query on the left, or type SQL and press Ctrl + Enter.</div></div>
+        <span class="d-none" id="qConcept"></span>
+      </div>
+      <div class="bd">
+        <textarea class="form-control sql-editor" id="sqlEditor" spellcheck="false">SELECT symbol, company_name, current_price, day_change_percent
+FROM vw_market_quotes
+ORDER BY day_change_percent DESC
+LIMIT 10</textarea>
+        <div class="d-flex gap-2 mt-2 flex-wrap align-items-center">
+          <button class="btn btn-primary" id="runBtn"><i class="bi bi-play-fill"></i> Run <kbd class="ms-1" style="background: transparent; color: #fff; border-color: rgba(255,255,255,.4)">Ctrl ↵</kbd></button>
+          <button class="btn btn-soft" id="explainBtn"><i class="bi bi-diagram-2"></i> EXPLAIN plan</button>
+          <button class="btn btn-ghost" id="copyBtn"><i class="bi bi-clipboard"></i> Copy</button>
+          <div class="ms-auto d-flex gap-1 flex-wrap">
+            {% for name in ('vw_market_quotes', 'vw_portfolio_summary', 'vw_leaderboard', 'vw_cash_reconciliation', 'vw_order_book') %}
+            <button class="btn btn-soft btn-sm mono" data-snippet="SELECT * FROM {{ name }} LIMIT 25">{{ name }}</button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-x">
+      <div class="hd"><h3><i class="bi bi-grid-3x3"></i> Result</h3><span class="fs-12 muted" id="resMeta">—</span></div>
+      <div class="bd"><div id="resBox"><div class="empty"><i class="bi bi-play-circle"></i><h4>Run a query to see results</h4></div></div></div>
+    </div>
+  </div>
+</div>
+<script id="galleryData" type="application/json">{{ gallery|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dbms.js') }}"></script>
+<script>DBMS.initSQL("{{ url_for('dbms.run') }}", {{ (selected or '')|tojson }});</script>
+{% endblock %}

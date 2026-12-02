@@ -1,274 +1,285 @@
+"""
+StockPulse database builder.
+
+    python database/setup_database.py            # build only if missing / outdated
+    python database/setup_database.py --reset    # drop everything and rebuild
+    python database/setup_database.py --engine sqlite --reset
+
+The web app calls ensure_database() at start-up. Unlike the previous version,
+it never drops existing data unless the schema is missing or outdated, or
+--reset is passed explicitly.
+"""
+import argparse
+import math
 import os
+import random
+import re
+import sqlite3
 import sys
-import pymysql
+from datetime import date, datetime, timedelta
 
-# Add root directory to sys.path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from config import Config
-from services.db import get_db_mode, _sqlite_path
 
-def split_sql_statements(content):
-    """
-    Splits SQL script honoring DELIMITER $$ and standard semicolons.
-    """
-    statements = []
-    current_delimiter = ';'
-    buffer = []
-    
-    for line in content.splitlines():
-        trimmed = line.strip()
-        if trimmed.startswith('--') or not trimmed:
+from config import Config  # noqa: E402
+from services import db as dbmod  # noqa: E402
+
+SCHEMA_VERSION = '3'
+DB_DIR = os.path.dirname(os.path.abspath(__file__))
+HISTORY_TRADING_DAYS = 260
+
+
+def _read(name):
+    with open(os.path.join(DB_DIR, name), 'r', encoding='utf-8') as f:
+        return f.read()
+
+
+def _strip_inline_comment(line):
+    """Remove a trailing '-- comment' that is outside single quotes."""
+    in_quote = False
+    for i, ch in enumerate(line):
+        if ch == "'":
+            in_quote = not in_quote
+        elif not in_quote and line.startswith('-- ', i):
+            return line[:i].rstrip()
+    return line
+
+
+def split_mysql_script(content):
+    """Split a MySQL script into statements, honouring DELIMITER blocks."""
+    statements, buf, delimiter = [], [], ';'
+    for raw in content.splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith('--'):
             continue
-        if trimmed.upper().startswith('DELIMITER'):
-            parts = trimmed.split()
-            if len(parts) > 1:
-                current_delimiter = parts[1]
+        if stripped.upper().startswith('DELIMITER'):
+            delimiter = stripped.split()[1]
             continue
-        
-        buffer.append(line)
-        if current_delimiter == ';' and trimmed.endswith(';'):
-            statements.append('\n'.join(buffer)[:-1].strip())
-            buffer = []
-        elif current_delimiter != ';' and trimmed.endswith(current_delimiter):
-            stmt = '\n'.join(buffer)
-            stmt = stmt[: -len(current_delimiter)].strip()
-            statements.append(stmt)
-            buffer = []
-            
-    if buffer:
-        remaining = '\n'.join(buffer).strip()
-        if remaining:
-            statements.append(remaining)
-    return [s for s in statements if s]
+        line = _strip_inline_comment(raw)
+        if not line.strip():
+            continue
+        buf.append(line)
+        if line.rstrip().endswith(delimiter):
+            stmt = '\n'.join(buf).rstrip()
+            stmt = stmt[: len(stmt) - len(delimiter)].strip()
+            if stmt:
+                statements.append(stmt)
+            buf = []
+    tail = '\n'.join(buf).strip()
+    if tail:
+        statements.append(tail)
+    return statements
 
-def setup_mysql():
-    print(f"Connecting to MySQL at {Config.MYSQL_HOST}:{Config.MYSQL_PORT}...")
-    conn = pymysql.connect(
-        host=Config.MYSQL_HOST,
-        port=Config.MYSQL_PORT,
-        user=Config.MYSQL_USER,
-        password=Config.MYSQL_PASSWORD,
-        autocommit=True
-    )
-    cursor = conn.cursor()
-    cursor.execute(f"CREATE DATABASE IF NOT EXISTS {Config.MYSQL_DB} CHARACTER SET utf8mb4;")
-    cursor.execute(f"USE {Config.MYSQL_DB};")
-    
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-    sql_files = [
-        'schema.sql',
-        'sample_data.sql',
-        'indexes.sql',
-        'views.sql',
-        'procedures.sql',
-        'triggers.sql'
-    ]
-    
-    for filename in sql_files:
-        path = os.path.join(base_dir, filename)
-        if os.path.exists(path):
-            print(f"Executing {filename} on MySQL...")
-            with open(path, 'r', encoding='utf-8') as f:
-                content = f.read()
-            statements = split_sql_statements(content)
-            for stmt in statements:
-                try:
-                    cursor.execute(stmt)
-                except Exception as e:
-                    print(f"  [Notice in {filename}]: {e} on statement:\n{stmt[:80]}...")
-        else:
-            print(f"File {filename} not found.")
-            
-    cursor.close()
-    conn.close()
-    print("MySQL database setup completed successfully!")
 
-def setup_sqlite():
-    import sqlite3
-    print(f"Initializing SQLite fallback database at {_sqlite_path}...")
-    conn = sqlite3.connect(_sqlite_path)
+def _sqlite_script(content):
+    """Drop MySQL-only USE lines so shared files run on SQLite."""
+    return '\n'.join(l for l in content.splitlines() if not l.strip().upper().startswith('USE '))
+
+
+# ---------------------------------------------------------------------------
+# Inspection
+# ---------------------------------------------------------------------------
+def current_schema_version():
+    """Return the installed schema version string, or None if not installed."""
+    try:
+        row = dbmod.execute_query(
+            "SELECT new_value FROM Audit_Log WHERE log_category = 'AUDIT' "
+            "AND action = 'SETTING_CHANGE' AND table_name = 'System:schema_version' ORDER BY log_id DESC LIMIT 1",
+            fetch='one')
+        return row['new_value'] if row else None
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Builders
+# ---------------------------------------------------------------------------
+def _build_mysql():
+    import pymysql
+    print(f"[setup] Building MySQL database '{Config.MYSQL_DB}' on {Config.MYSQL_HOST}:{Config.MYSQL_PORT}")
+    conn = pymysql.connect(host=Config.MYSQL_HOST, port=Config.MYSQL_PORT, user=Config.MYSQL_USER,
+                           password=Config.MYSQL_PASSWORD, autocommit=True, charset='utf8mb4')
     cur = conn.cursor()
-    
-    # Enable foreign keys
-    cur.execute("PRAGMA foreign_keys = ON;")
-    
-    # Create tables
-    cur.executescript("""
-    DROP TABLE IF EXISTS Stock_Price_History;
-    DROP TABLE IF EXISTS Password_Reset;
-    DROP TABLE IF EXISTS Audit_Log;
-    DROP TABLE IF EXISTS User_Roles;
-    DROP TABLE IF EXISTS Roles;
-    DROP TABLE IF EXISTS Watchlist;
-    DROP TABLE IF EXISTS Portfolio;
-    DROP TABLE IF EXISTS Transactions;
-    DROP TABLE IF EXISTS Stocks;
-    DROP TABLE IF EXISTS Users;
+    cur.execute(f"CREATE DATABASE IF NOT EXISTS `{Config.MYSQL_DB}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+    cur.execute(f"USE `{Config.MYSQL_DB}`")
 
-    CREATE TABLE Users (
-        user_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        email TEXT NOT NULL UNIQUE,
-        phone TEXT NOT NULL,
-        password_hash TEXT NOT NULL,
-        cash_balance REAL NOT NULL DEFAULT 100000.00,
-        account_status TEXT NOT NULL DEFAULT 'ACTIVE',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        CHECK (cash_balance >= 0.00)
-    );
-
-    CREATE TABLE Stocks (
-        stock_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        symbol TEXT NOT NULL UNIQUE,
-        company_name TEXT NOT NULL,
-        sector TEXT NOT NULL,
-        current_price REAL NOT NULL,
-        day_change REAL NOT NULL DEFAULT 0.00,
-        day_change_percent REAL NOT NULL DEFAULT 0.00,
-        high_52w REAL,
-        low_52w REAL,
-        volume INTEGER NOT NULL DEFAULT 0,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        CHECK (current_price > 0.00)
-    );
-
-    CREATE TABLE Transactions (
-        transaction_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER NOT NULL,
-        stock_id INTEGER NOT NULL,
-        transaction_type TEXT NOT NULL,
-        quantity INTEGER NOT NULL,
-        price REAL NOT NULL,
-        total_amount REAL NOT NULL,
-        transaction_date TEXT NOT NULL,
-        transaction_time TEXT NOT NULL,
-        transaction_status TEXT NOT NULL DEFAULT 'COMPLETED',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE RESTRICT,
-        FOREIGN KEY (stock_id) REFERENCES Stocks(stock_id) ON DELETE RESTRICT,
-        CHECK (quantity > 0),
-        CHECK (price > 0.00),
-        CHECK (total_amount >= 0.00)
-    );
-
-    CREATE TABLE Portfolio (
-        portfolio_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER NOT NULL,
-        stock_id INTEGER NOT NULL,
-        total_quantity INTEGER NOT NULL DEFAULT 0,
-        average_buy_price REAL NOT NULL DEFAULT 0.00,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE (user_id, stock_id),
-        FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE,
-        FOREIGN KEY (stock_id) REFERENCES Stocks(stock_id) ON DELETE RESTRICT,
-        CHECK (total_quantity >= 0),
-        CHECK (average_buy_price >= 0.00)
-    );
-
-    CREATE TABLE Watchlist (
-        watchlist_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER NOT NULL,
-        stock_id INTEGER NOT NULL,
-        added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE (user_id, stock_id),
-        FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE,
-        FOREIGN KEY (stock_id) REFERENCES Stocks(stock_id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE Roles (
-        role_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        role_name TEXT NOT NULL UNIQUE
-    );
-
-    CREATE TABLE User_Roles (
-        user_id INTEGER NOT NULL,
-        role_id INTEGER NOT NULL,
-        assigned_by INTEGER NULL,
-        assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (user_id, role_id),
-        FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE,
-        FOREIGN KEY (role_id) REFERENCES Roles(role_id) ON DELETE CASCADE,
-        FOREIGN KEY (assigned_by) REFERENCES Users(user_id) ON DELETE SET NULL
-    );
-
-    CREATE TABLE Audit_Log (
-        log_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        acting_user_id INTEGER NULL,
-        affected_user_id INTEGER NULL,
-        action TEXT NOT NULL,
-        table_name TEXT NOT NULL,
-        record_id INTEGER NULL,
-        previous_value TEXT NULL,
-        new_value TEXT NULL,
-        description TEXT,
-        action_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (acting_user_id) REFERENCES Users(user_id) ON DELETE SET NULL,
-        FOREIGN KEY (affected_user_id) REFERENCES Users(user_id) ON DELETE SET NULL
-    );
-
-    CREATE TABLE Password_Reset (
-        reset_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER NOT NULL,
-        reset_token_hash TEXT NOT NULL,
-        expiry_time TIMESTAMP NOT NULL,
-        is_used INTEGER NOT NULL DEFAULT 0,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE Stock_Price_History (
-        history_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        stock_id INTEGER NOT NULL,
-        price REAL NOT NULL,
-        recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (stock_id) REFERENCES Stocks(stock_id) ON DELETE CASCADE,
-        CHECK (price > 0.00)
-    );
-
-    CREATE INDEX idx_stocks_symbol ON Stocks(symbol);
-    CREATE INDEX idx_stocks_sector ON Stocks(sector);
-    CREATE INDEX idx_transactions_user ON Transactions(user_id);
-    CREATE INDEX idx_transactions_date ON Transactions(transaction_date);
-    CREATE INDEX idx_portfolio_user ON Portfolio(user_id);
-    CREATE INDEX idx_watchlist_user ON Watchlist(user_id);
-    CREATE INDEX idx_price_history_stock ON Stock_Price_History(stock_id, recorded_at);
-    CREATE INDEX idx_audit_timestamp ON Audit_Log(action_timestamp);
-    """)
-
-    # Populate Sample Data
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-    sample_data_path = os.path.join(base_dir, 'sample_data.sql')
-    if os.path.exists(sample_data_path):
-        with open(sample_data_path, 'r', encoding='utf-8') as f:
-            lines = f.readlines()
-        clean_lines = []
-        for line in lines:
-            if line.strip().upper().startswith('USE '):
+    def run_file(name):
+        print(f"[setup]   {name}")
+        for stmt in split_mysql_script(_read(name)):
+            head = stmt.lstrip().upper()
+            if head.startswith('USE ') or head.startswith('CREATE DATABASE'):
                 continue
-            clean_lines.append(line)
-        sql_content = ''.join(clean_lines)
-        statements = [s.strip() for s in sql_content.split(';') if s.strip()]
-        for stmt in statements:
             try:
                 cur.execute(stmt)
-            except Exception as e:
-                print(f"  [SQLite Insert Notice]: {e}")
-                
-    conn.commit()
-    conn.close()
-    print("SQLite fallback database initialized with sample data successfully!")
+            except Exception as exc:
+                raise RuntimeError(f"{name}: {exc}\n--- statement ---\n{stmt[:400]}") from exc
 
-def init_db():
-    mode = get_db_mode()
+    run_file('schema.sql')
+    run_file('sample_data.sql')
+    _post_seed(conn, 'mysql')
+    run_file('indexes.sql')
+    run_file('views.sql')
+    run_file('procedures.sql')
+    run_file('triggers.sql')
+    cur.close()
+    conn.close()
+
+
+def _build_sqlite():
+    path = Config.SQLITE_PATH
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    print(f"[setup] Building SQLite database at {path}")
+    for suffix in ('', '-wal', '-shm'):
+        if os.path.exists(path + suffix):
+            os.remove(path + suffix)
+    conn = sqlite3.connect(path, isolation_level=None)
+    conn.execute('PRAGMA journal_mode = WAL')
+    conn.execute('PRAGMA foreign_keys = ON')
+    for name in ('schema_sqlite.sql', 'sample_data.sql'):
+        print(f"[setup]   {name}")
+        conn.executescript(_sqlite_script(_read(name)))
+    _post_seed(conn, 'sqlite')
+    for name in ('indexes.sql', 'views.sql', 'triggers_sqlite.sql'):
+        print(f"[setup]   {name}")
+        conn.executescript(_sqlite_script(_read(name)))
+    conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Post-seed: generated OHLC history + opening cash ledger
+# ---------------------------------------------------------------------------
+def _tick(x):
+    return round(round(x / 0.05) * 0.05, 2)
+
+
+def _post_seed(conn, mode):
+    ph = '%s' if mode == 'mysql' else '?'
+    cur = conn.cursor()
+
+    def rows(sql, params=()):
+        cur.execute(sql.replace('%s', ph), params)
+        cols = [d[0] for d in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+
     if mode == 'mysql':
-        try:
-            setup_mysql()
-        except Exception as e:
-            print(f"[Notice] Could not initialize MySQL ({e}). Setting up SQLite fallback...")
-            setup_sqlite()
+        cur.execute("START TRANSACTION")
     else:
-        setup_sqlite()
+        cur.execute("BEGIN")
+
+    today = date.today()
+    # 1. ~1 year of weekday candles per stock, walking backwards from yesterday's close
+    print("[setup]   generating OHLC price history ...")
+    stocks = rows("SELECT stock_id, symbol, current_price, previous_close, day_open, day_high, day_low, volume FROM Stocks")
+    days, d = [], today - timedelta(days=1)
+    while len(days) < HISTORY_TRADING_DAYS:
+        if d.weekday() < 5:
+            days.append(d)
+        d -= timedelta(days=1)
+    days.reverse()
+
+    candles = []
+    n = len(days) - 1
+    for s in stocks:
+        rng = random.Random(f"stockpulse-{s['symbol']}")
+        vol = rng.uniform(0.009, 0.014)
+        # Brownian bridge in log-space: starts at a plausible price a year ago
+        # and ends exactly at yesterday's close, with realistic noise between.
+        end = math.log(float(s['previous_close']))
+        start = end + math.log(rng.uniform(0.80, 1.06))
+        walk = [0.0]
+        for _ in range(n):
+            walk.append(walk[-1] + rng.gauss(0, vol))
+        closes = [math.exp(start + (i / n) * (end - start) + walk[i] - (i / n) * walk[n]) for i in range(n + 1)]
+        base_vol = int(s['volume'])
+        prev_close = closes[0] * (1 - rng.gauss(0, vol))
+        for day, close in zip(days, closes):
+            open_ = prev_close * (1 + rng.gauss(0, vol / 3))
+            hi = max(open_, close) * (1 + abs(rng.gauss(0, vol / 2)))
+            lo = min(open_, close) * (1 - abs(rng.gauss(0, vol / 2)))
+            o, c, h, l = _tick(open_), round(close, 2), _tick(hi), _tick(lo)
+            h, l = max(h, o, c), min(l, o, c)
+            candles.append((s['stock_id'], day.isoformat(), o, h, l, c,
+                            int(base_vol * rng.uniform(0.55, 1.45))))
+            prev_close = close
+        # today's candle from the seeded intraday range
+        o, h, l, c = (float(s['day_open']), float(s['day_high']), float(s['day_low']), float(s['current_price']))
+        candles.append((s['stock_id'], today.isoformat(), o, max(h, o, c), min(l, o, c), c, int(s['volume'])))
+
+    insert = ("INSERT INTO Stock_Price_History (stock_id, trade_date, open_price, high_price, low_price, close_price, volume) "
+              "VALUES (%s, %s, %s, %s, %s, %s, %s)").replace('%s', ph)
+    cur.executemany(insert, candles)
+
+    cutoff = (today - timedelta(days=365)).isoformat()
+    cur.execute(("UPDATE Stocks SET "
+                 "high_52w = (SELECT MAX(h.high_price) FROM Stock_Price_History h WHERE h.stock_id = Stocks.stock_id AND h.trade_date >= %s), "
+                 "low_52w  = (SELECT MIN(h.low_price)  FROM Stock_Price_History h WHERE h.stock_id = Stocks.stock_id AND h.trade_date >= %s)"
+                 ).replace('%s', ph), (cutoff, cutoff))
+
+    # 2. Cash ledger: opening balance + one entry per seeded trade, so that
+    #    Users.cash_balance == SUM(ledger) holds from day one.
+    print("[setup]   building opening cash ledger ...")
+    users = rows("SELECT user_id, cash_balance, created_at FROM Users")
+    trades = rows("SELECT t.transaction_id, t.user_id, t.transaction_type, t.quantity, t.price, t.net_amount, "
+                  "t.transaction_date, t.transaction_time, s.symbol FROM Transactions t JOIN Stocks s ON s.stock_id = t.stock_id "
+                  "ORDER BY t.transaction_date, t.transaction_time, t.transaction_id")
+    ledger = []
+    for u in users:
+        mine = [t for t in trades if t['user_id'] == u['user_id']]
+        opening = float(u['cash_balance']) + sum(float(t['net_amount']) * (1 if t['transaction_type'] == 'BUY' else -1)
+                                                 for t in mine)
+        opening = round(opening, 2)
+        if opening > 0:
+            ledger.append((u['user_id'], 'OPENING_BALANCE', 'CREDIT', opening, None,
+                           'Account opening funds', str(u['created_at'])[:19]))
+        for t in mine:
+            buy = t['transaction_type'] == 'BUY'
+            ts = f"{t['transaction_date']} {str(t['transaction_time'])[:8].rjust(8, '0')}"
+            ledger.append((t['user_id'], 'TRADE_BUY' if buy else 'TRADE_SELL', 'DEBIT' if buy else 'CREDIT',
+                           float(t['net_amount']), t['transaction_id'],
+                           f"{'Bought' if buy else 'Sold'} {t['quantity']} {t['symbol']} @ {float(t['price']):.2f}", ts))
+    cur.executemany(("INSERT INTO Fund_Transactions (user_id, txn_type, direction, amount, reference_id, description, created_at) "
+                     "VALUES (%s, %s, %s, %s, %s, %s, %s)").replace('%s', ph), ledger)
+
+    cur.execute(("INSERT INTO Audit_Log (log_category, action, table_name, new_value, description) "
+                 "VALUES ('AUDIT', 'SETTING_CHANGE', 'System:trading_date', %s, 'Initial trading session date')").replace('%s', ph),
+                (today.isoformat(),))
+    conn.commit() if mode == 'mysql' else cur.execute("COMMIT")
+    print(f"[setup]   {len(candles)} candles, {len(ledger)} ledger entries")
+
+
+# ---------------------------------------------------------------------------
+# Public entry points
+# ---------------------------------------------------------------------------
+def init_db(reset=False):
+    mode = dbmod.get_db_mode()
+    if mode == 'mysql':
+        _build_mysql()
+    else:
+        _build_sqlite()
+    print(f"[setup] Done. Engine: {mode}")
+
+
+def ensure_database():
+    """Build the database only if it is missing or on an old schema version."""
+    version = current_schema_version()
+    if version == SCHEMA_VERSION:
+        return False
+    if version is None:
+        print("[setup] No StockPulse schema found — creating database with sample data.")
+    else:
+        print(f"[setup] Schema version {version} found, upgrading to v{SCHEMA_VERSION} (rebuild).")
+    init_db()
+    return True
+
 
 if __name__ == '__main__':
-    init_db()
+    parser = argparse.ArgumentParser(description='Build the StockPulse database')
+    parser.add_argument('--reset', action='store_true', help='drop and rebuild even if it exists')
+    parser.add_argument('--engine', choices=['auto', 'mysql', 'sqlite'], help='override DB_ENGINE')
+    args = parser.parse_args()
+    if args.engine:
+        Config.DB_ENGINE = args.engine
+        dbmod.reset_engine_cache()
+    if args.reset:
+        init_db(reset=True)
+    elif not ensure_database():
+        print(f"[setup] Database already at schema v{SCHEMA_VERSION}. Use --reset to rebuild from scratch.")

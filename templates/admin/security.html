@@ -1,0 +1,29 @@
+{% extends "_admin.html" %}
+{% from "_macros.html" import status, empty %}
+{% block title %}Login security{% endblock %}
+{% block heading %}Login security{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Login security</h1><p>Every attempt on both portals is stored in <code>Audit_Log</code> (projected via <code>vw_login_history</code>). Brute force triggers a 15-minute lock.</p></div>
+  <form class="filter-bar" method="get"><select class="form-select form-select-sm" name="status" onchange="this.form.submit()"><option value="">All results</option>
+    {% for s in ('SUCCESS', 'FAILED', 'LOCKED', 'BLOCKED') %}<option {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}</select></form></div>
+<div class="row g-3 mb-3">
+  {% for r in summary.by_status %}<div class="col-md-3 col-6"><div class="stat"><div class="lbl">{{ r.status }}</div><div class="val {{ 'up' if r.status == 'SUCCESS' else 'down' }}">{{ r.n }}</div></div></div>{% endfor %}
+</div>
+<div class="row g-3">
+  <div class="col-xl-8"><div class="card-x">
+    <div class="hd"><h3><i class="bi bi-fingerprint"></i> Attempts</h3><span class="chip {{ 'down' if summary.failed_24h else 'up' }}">{{ summary.failed_24h }} failed in 24 h</span></div>
+    {% if logins %}<div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>When</th><th>Email</th><th>Portal</th><th>IP</th><th>Agent</th><th>Result</th></tr></thead>
+      <tbody>{% for l in logins %}<tr><td class="fs-12 text-nowrap">{{ l.attempted_at|dt }}</td><td class="fs-12">{{ l.email_attempted }}{% if l.user_name %}<div class="muted fs-11">{{ l.user_name }}</div>{% endif %}</td>
+        <td class="fs-12">{{ l.portal }}</td><td class="mono fs-12">{{ l.ip_address }}</td><td class="fs-11 muted text-truncate" style="max-width: 220px">{{ l.user_agent }}</td><td>{{ status(l.status) }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}{{ empty('fingerprint', 'No attempts recorded') }}{% endif %}
+  </div></div>
+  <div class="col-xl-4">
+    <div class="card-x mb-3"><div class="hd"><h3><i class="bi bi-lock"></i> Locked accounts</h3></div><div class="bd">
+      {% for u in summary.locked %}<div class="d-flex justify-content-between py-1"><a href="{{ url_for('admin.user_detail', user_id=u.user_id) }}">{{ u.name }}</a><span class="fs-12 muted">until {{ u.locked_until|dt('%H:%M') }}</span></div>
+      {% else %}<div class="muted fs-12">No locked accounts</div>{% endfor %}</div></div>
+    <div class="card-x"><div class="hd"><h3><i class="bi bi-exclamation-triangle"></i> Failures by IP</h3><span class="fs-11 muted">GROUP BY … HAVING</span></div><div class="bd">
+      {% for r in summary.suspicious_ips %}<div class="d-flex justify-content-between py-1"><span class="mono fs-12">{{ r.ip_address }}</span><span class="chip down">{{ r.failures }}</span></div>
+      {% else %}<div class="muted fs-12">No failures</div>{% endfor %}</div></div>
+  </div>
+</div>
+{% endblock %}

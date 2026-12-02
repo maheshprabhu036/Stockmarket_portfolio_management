@@ -1,9 +1,7 @@
-Flask==3.0.3
-Werkzeug==3.0.3
-PyMySQL==1.2.4
-cryptography==50.0.2
-mysql-connector-python==26.10.0
-python-dotenv==1.0.1
-Jinja2==3.1.6
-click==8.4.2
-gunicorn==21.2.0
+Flask>=3.0,<4
+Werkzeug>=3.0,<4
+Jinja2>=3.1
+PyMySQL>=1.1
+cryptography>=42          # required by PyMySQL for MySQL 8 caching_sha2_password auth
+python-dotenv>=1.0
+gunicorn>=21.2; platform_system != "Windows"

@@ -1,61 +1,44 @@
-{% extends "base.html" %}
-
-{% block title %}Sign In - StockPulse{% endblock %}
-{% block page_title %}Account Authentication{% endblock %}
-
-{% block content %}
-<div class="row justify-content-center py-5">
-    <div class="col-md-6 col-lg-5">
-        <div class="card-custom p-4 p-md-5">
-            <div class="text-center mb-4">
-                <div class="stat-icon bg-primary bg-opacity-25 text-primary mx-auto mb-3" style="width: 50px; height: 50px; font-size: 1.5rem;">
-                    <i class="bi bi-shield-lock"></i>
-                </div>
-                <h4 class="fw-bold text-white mb-1">Account Sign In</h4>
-                <p class="text-secondary small">Access your portfolio and order executions</p>
-            </div>
-
-            <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next')) }}">
-                <div class="mb-3">
-                    <label for="email" class="form-label text-secondary small">Email Address</label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-dark border-secondary text-secondary"><i class="bi bi-envelope"></i></span>
-                        <input type="email" class="form-control" id="email" name="email" placeholder="name@example.com" value="aravind@gmail.com" required autofocus>
-                    </div>
-                </div>
-
-                <div class="mb-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <label for="password" class="form-label text-secondary small">Password</label>
-                        <a href="{{ url_for('auth.forgot_password') }}" class="small text-info text-decoration-none">Forgot?</a>
-                    </div>
-                    <div class="input-group">
-                        <span class="input-group-text bg-dark border-secondary text-secondary"><i class="bi bi-key"></i></span>
-                        <input type="password" class="form-control" id="password" name="password" placeholder="Password" value="Password@123" required>
-                    </div>
-                </div>
-
-                <div class="d-grid mb-3">
-                    <button type="submit" class="btn btn-primary py-2 fw-semibold">
-                        <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
-                    </button>
-                </div>
-            </form>
-
-            <div class="p-3 bg-dark rounded border border-secondary mb-3 small">
-                <div class="text-secondary mb-1 fw-semibold"><i class="bi bi-key me-1"></i> Pre-Configured Test Accounts:</div>
-                <div class="text-secondary small mb-1">
-                    Investor: <code>aravind@gmail.com</code> / <code>Password@123</code>
-                </div>
-                <div class="text-secondary small">
-                    Super Admin: <code>superadmin@stockpulse.com</code> / <code>Admin@123</code>
-                </div>
-            </div>
-
-            <div class="text-center text-secondary small">
-                Do not have an account? <a href="{{ url_for('auth.register') }}" class="text-primary fw-semibold text-decoration-none">Register here</a>
-            </div>
-        </div>
+{% extends "_auth.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Sign in{% endblock %}
+{% block form %}
+<h2>Welcome back</h2>
+<p class="muted mb-4">Sign in to your investor account</p>
+<form method="post" action="{{ url_for('auth.login') }}" id="loginForm">
+  {{ csrf() }}
+  <input type="hidden" name="next" value="{{ next_url or '' }}">
+  <div class="mb-3">
+    <label class="form-label" for="email">Email</label>
+    <input class="form-control" id="email" name="email" type="email" value="{{ email }}" autocomplete="username" required autofocus>
+  </div>
+  <div class="mb-2">
+    <div class="d-flex justify-content-between"><label class="form-label" for="password">Password</label>
+      <a class="fs-12" href="{{ url_for('auth.forgot_password') }}">Forgot password?</a></div>
+    <div class="input-group">
+      <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required>
+      <button class="btn btn-soft" type="button" onclick="const p=document.getElementById('password');p.type=p.type==='password'?'text':'password'" aria-label="Show password"><i class="bi bi-eye"></i></button>
     </div>
+  </div>
+  <div class="fs-11 text-faint mb-3"><i class="bi bi-shield-lock"></i> 5 failed attempts lock the account for 15 minutes.</div>
+  <button class="btn btn-primary btn-lg w-100">Sign in</button>
+</form>
+<p class="text-center mt-3 muted">New to StockPulse? <a href="{{ url_for('auth.register') }}">Open a free account</a></p>
+<p class="text-center fs-12"><a class="muted" href="{{ url_for('admin.login') }}"><i class="bi bi-shield-lock"></i> Administrator console</a></p>
+
+{% if demo_mode %}
+<div class="demo-box mt-4">
+  <div class="fs-11 fw-600 muted ls-up mb-1">Demo investor accounts</div>
+  {% for name, mail in (('Aravind Sharma', 'aravind@gmail.com'), ('Priya Nair', 'priya.nair@outlook.com'), ('Rahul Verma', 'rahul.verma@gmail.com')) %}
+  <button type="button" class="demo-btn" data-fill="{{ mail }}"><span class="avatar" style="width: 26px; height: 26px; font-size: 10px">{{ name|initials }}</span>
+    <span class="flex-fill"><b>{{ name }}</b><br><span class="muted">{{ mail }}</span></span><span class="muted mono fs-11">Password@123</span></button>
+  {% endfor %}
 </div>
+<script>
+  document.querySelectorAll('[data-fill]').forEach((b) => b.addEventListener('click', () => {
+    document.getElementById('email').value = b.dataset.fill;
+    document.getElementById('password').value = 'Password@123';
+    document.getElementById('password').focus();
+  }));
+</script>
+{% endif %}
 {% endblock %}

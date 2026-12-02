@@ -1,192 +1,171 @@
-{% extends "base.html" %}
-
-{% block title %}{{ stock.symbol }} - Stock Analysis & Chart{% endblock %}
-{% block page_title %}{{ stock.symbol }} — {{ stock.company_name }}{% endblock %}
-
+{% extends "_investor.html" %}
+{% from "_macros.html" import ltp, change, csrf, empty %}
+{% block title %}{{ stock.symbol }}{% endblock %}
 {% block content %}
-<div class="container-fluid p-0">
-    <!-- Back to Market & Quick Navigation -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <a href="{{ url_for('market.index') }}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-left me-1"></i> Back to Market Registry
-        </a>
-        {% if session.get('user_id') %}
-        <button class="btn btn-outline-warning btn-sm btn-watchlist-toggle" data-stock-id="{{ stock.stock_id }}">
-            <i class="bi {% if in_watchlist %}bi-star-fill text-warning{% else %}bi-star{% endif %} me-1"></i>
-            {% if in_watchlist %}In Watchlist{% else %}Add to Watchlist{% endif %}
-        </button>
-        {% endif %}
+{% set s = stock %}
+<div class="crumbs"><a href="{{ url_for('market.index') }}">Market</a> / <a href="{{ url_for('market.index', sector=s.sector) }}">{{ s.sector }}</a> / {{ s.symbol }}</div>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+  <div class="d-flex align-items-center gap-3">
+    <span class="sym-logo" style="width: 48px; height: 48px; font-size: 15px; border-radius: 12px">{{ s.symbol[:2] }}</span>
+    <div>
+      <h1 class="fs-22 fw-700 mb-0">{{ s.company_name }}</h1>
+      <div class="muted fs-12">{{ s.symbol }} · {{ s.exchange }} · {{ s.sector }}
+        {% if not s.is_active %}<span class="status SUSPENDED ms-1">TRADING SUSPENDED</span>{% endif %}</div>
+    </div>
+  </div>
+  <div class="text-end">
+    <div class="fs-28 fw-700 num">₹<span data-ltp="{{ s.stock_id }}">{{ s.current_price|num }}</span></div>
+    <div class="fs-15">{{ change(s) }} <span class="muted fs-12">today</span></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card-x mb-3">
+      <div class="hd">
+        <div class="seg" id="rangeSeg">
+          {% for label, days in (('1M', 31), ('3M', 92), ('6M', 183), ('1Y', 366)) %}
+          <button type="button" data-days="{{ days }}" class="{{ 'active' if label == '6M' }}">{{ label }}</button>
+          {% endfor %}
+        </div>
+        <div class="d-flex gap-3 fs-12 muted align-items-center">
+          <span><i class="bi bi-dash-lg" style="color: #B7791F"></i> SMA 20</span>
+          <span><i class="bi bi-dash-lg" style="color: #7C8DB5"></i> SMA 50</span>
+          <span class="d-none d-md-inline">· computed in SQL with <code>AVG() OVER (ROWS 19 PRECEDING)</code></span>
+        </div>
+      </div>
+      <div id="candleChart" style="height: 420px"></div>
     </div>
 
-    <!-- Stock Header Card -->
-    <div class="card-custom p-4 mb-4">
-        <div class="row align-items-center">
-            <div class="col-md-7">
-                <span class="badge bg-secondary bg-opacity-25 text-info border border-secondary mb-2">{{ stock.sector }}</span>
-                <h2 class="fw-bold text-white mb-1">{{ stock.company_name }} ({{ stock.symbol }})</h2>
-                <small class="text-secondary">National Stock Exchange (NSE) / Bombay Stock Exchange (BSE)</small>
-            </div>
-            <div class="col-md-5 text-md-end mt-3 mt-md-0">
-                <small class="text-secondary d-block">Current Market Price</small>
-                <h1 class="fw-bold text-white mb-1">₹{{ "{:,.2f}".format(stock.current_price) }}</h1>
-                <span class="{% if stock.day_change >= 0 %}profit-badge{% else %}loss-badge{% endif %} fs-6">
-                    {% if stock.day_change >= 0 %}+{% endif %}₹{{ "{:,.2f}".format(stock.day_change) }}
-                    ({{ stock.day_change_percent }}%)
-                </span>
-            </div>
-        </div>
+    <div class="row g-3 mb-3">
+      {% for label, val in (('Open', s.day_open), ('Prev. close', s.previous_close), ('Volume', None), ('Market cap', None)) %}
+      <div class="col-md-3 col-6"><div class="stat">
+        <div class="lbl">{{ label }}</div>
+        <div class="val fs-18 num">
+          {% if label == 'Volume' %}{{ s.volume|compact }}{% elif label == 'Market cap' %}₹{{ s.market_cap_cr|compact }} Cr{% else %}{{ val|inr }}{% endif %}
+        </div></div></div>
+      {% endfor %}
     </div>
 
-    <!-- Chart & Order Execution Grid -->
-    <div class="row g-4">
-        <!-- Technical Line Chart -->
-        <div class="col-lg-8">
-            <div class="card-custom p-4 h-100">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold text-white mb-0"><i class="bi bi-graph-up text-primary me-2"></i>Price Trend & History</h5>
-                    <span class="badge bg-dark border border-secondary text-secondary">Historical Daily Ticks</span>
-                </div>
-                <div style="height: 340px; position: relative;">
-                    <canvas id="stockHistoryCanvas"></canvas>
-                </div>
-
-                <div class="row g-3 mt-3 pt-3 border-top border-secondary text-center">
-                    <div class="col-3">
-                        <small class="text-secondary d-block">52-Week High</small>
-                        <strong class="text-white">₹{{ "{:,.2f}".format(stock.high_52w) }}</strong>
-                    </div>
-                    <div class="col-3">
-                        <small class="text-secondary d-block">52-Week Low</small>
-                        <strong class="text-white">₹{{ "{:,.2f}".format(stock.low_52w) }}</strong>
-                    </div>
-                    <div class="col-3">
-                        <small class="text-secondary d-block">Trading Volume</small>
-                        <strong class="text-white">{{ "{:,}".format(stock.volume) }}</strong>
-                    </div>
-                    <div class="col-3">
-                        <small class="text-secondary d-block">Your Holdings</small>
-                        <strong class="text-info">{{ owned_quantity }} shares</strong>
-                    </div>
-                </div>
+    <div class="card-x mb-3">
+      <div class="hd"><h3><i class="bi bi-rulers"></i> Price ranges & performance</h3></div>
+      <div class="bd">
+        <div class="row g-4">
+          <div class="col-md-6">
+            <div class="d-flex justify-content-between fs-12 muted mb-1"><span>Day low</span><span>Day high</span></div>
+            {% set dspan = ((s.day_high or s.current_price) - (s.day_low or s.current_price)) or 1 %}
+            <div class="range-bar"><span class="pin" style="left: {{ [[(s.current_price - (s.day_low or s.current_price)) * 100 / dspan, 0]|max, 100]|min }}%"></span></div>
+            <div class="d-flex justify-content-between num fw-600 mt-1"><span data-low="{{ s.stock_id }}">{{ s.day_low|num }}</span><span data-high="{{ s.stock_id }}">{{ s.day_high|num }}</span></div>
+            <div class="d-flex justify-content-between fs-12 muted mb-1 mt-3"><span>52-week low</span><span>52-week high</span></div>
+            {% set yspan = (s.high_52w - s.low_52w) or 1 %}
+            <div class="range-bar"><span class="pin" style="left: {{ [[(s.current_price - s.low_52w) * 100 / yspan, 0]|max, 100]|min }}%"></span></div>
+            <div class="d-flex justify-content-between num fw-600 mt-1"><span>{{ s.low_52w|num }}</span><span>{{ s.high_52w|num }}</span></div>
+          </div>
+          <div class="col-md-6">
+            <div class="row g-2">
+              {% for label, base in stats.perf_base.items() %}
+              {% set r = ((s.current_price - base) * 100 / base) if base else None %}
+              <div class="col-6"><div class="p-2 rounded" style="background: var(--surface-2); border: 1px solid var(--border)">
+                <div class="fs-11 muted">{{ label }} return</div>
+                <div class="fw-700 num {{ (r or 0)|tone }}">{{ r|pct if r is not none else '—' }}</div></div></div>
+              {% endfor %}
             </div>
-        </div>
-
-        <!-- Buy / Sell Order Execution Panel -->
-        <div class="col-lg-4">
-            <div class="card-custom p-4 h-100">
-                <h5 class="fw-bold text-white mb-3"><i class="bi bi-arrow-left-right text-success me-2"></i>Execute Order</h5>
-
-                {% if session.get('user_id') %}
-                <!-- Tabs for Buy / Sell -->
-                <ul class="nav nav-pills nav-fill mb-3" id="orderTab" role="tablist">
-                    <li class="nav-item">
-                        <button class="nav-link active bg-success text-white" id="buy-tab" data-bs-toggle="tab" data-bs-target="#buy-panel" type="button">BUY</button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link text-white" id="sell-tab" data-bs-toggle="tab" data-bs-target="#sell-panel" type="button">SELL</button>
-                    </li>
-                </ul>
-
-                <div class="tab-content" id="orderTabContent">
-                    <!-- BUY PANEL -->
-                    <div class="tab-pane fade show active" id="buy-panel">
-                        <form method="POST" action="{{ url_for('trade.buy') }}">
-                            <input type="hidden" name="stock_id" value="{{ stock.stock_id }}">
-                            <div class="mb-3">
-                                <label class="form-label text-secondary small">Order Price</label>
-                                <input type="text" class="form-control" value="₹{{ stock.current_price }}" readonly>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label text-secondary small">Quantity to Buy</label>
-                                <input type="number" name="quantity" id="buyQty" class="form-control" value="1" min="1" required>
-                            </div>
-                            <div class="p-3 bg-dark rounded border border-secondary mb-3 small">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span class="text-secondary">Estimated Total:</span>
-                                    <strong class="text-white" id="buyTotal">₹{{ stock.current_price }}</strong>
-                                </div>
-                                <div class="d-flex justify-content-between">
-                                    <span class="text-secondary">Available Cash:</span>
-                                    <span class="text-success">₹{{ "{:,.2f}".format(cash_balance) }}</span>
-                                </div>
-                            </div>
-                            <button type="submit" class="btn btn-success w-100 py-2 fw-bold">
-                                <i class="bi bi-check-circle me-1"></i> Execute Buy Order
-                            </button>
-                        </form>
-                    </div>
-
-                    <!-- SELL PANEL -->
-                    <div class="tab-pane fade" id="sell-panel">
-                        <form method="POST" action="{{ url_for('trade.sell') }}">
-                            <input type="hidden" name="stock_id" value="{{ stock.stock_id }}">
-                            <div class="mb-3">
-                                <label class="form-label text-secondary small">Order Price</label>
-                                <input type="text" class="form-control" value="₹{{ stock.current_price }}" readonly>
-                            </div>
-                            <div class="mb-3">
-                                <div class="d-flex justify-content-between">
-                                    <label class="form-label text-secondary small">Quantity to Sell</label>
-                                    <span class="small text-info">Owned: {{ owned_quantity }}</span>
-                                </div>
-                                <input type="number" name="quantity" id="sellQty" class="form-control" value="1" min="1" max="{{ owned_quantity }}" {% if owned_quantity == 0 %}disabled{% endif %} required>
-                            </div>
-                            <div class="p-3 bg-dark rounded border border-secondary mb-3 small">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span class="text-secondary">Estimated Proceeds:</span>
-                                    <strong class="text-white" id="sellTotal">₹{{ stock.current_price }}</strong>
-                                </div>
-                            </div>
-                            {% if owned_quantity > 0 %}
-                            <button type="submit" class="btn btn-danger w-100 py-2 fw-bold">
-                                <i class="bi bi-cash me-1"></i> Execute Sell Order
-                            </button>
-                            {% else %}
-                            <button type="button" class="btn btn-secondary w-100 py-2" disabled>You do not own this stock</button>
-                            {% endif %}
-                        </form>
-                    </div>
-                </div>
-                {% else %}
-                <div class="text-center py-5">
-                    <p class="text-secondary mb-3">Please sign in to buy and sell {{ stock.symbol }}.</p>
-                    <a href="{{ url_for('auth.login') }}" class="btn btn-primary w-100">Login to Trade</a>
-                </div>
-                {% endif %}
+            <div class="d-flex gap-3 mt-3 fs-12 muted">
+              <span><i class="bi bi-people"></i> {{ stats.investors }} investors hold {{ stats.shares_held|num(0) }} sh</span>
+              <span><i class="bi bi-star"></i> {{ stats.watchers }} watching</span>
             </div>
+          </div>
         </div>
+      </div>
     </div>
+
+    {% if peers %}
+    <div class="card-x">
+      <div class="hd"><h3><i class="bi bi-diagram-3"></i> Sector peers</h3></div>
+      <div class="tbl-wrap"><table class="tbl compact">
+        <thead><tr><th>Symbol</th><th class="r">LTP</th><th class="r">Change</th><th class="r">Mkt cap (₹ Cr)</th></tr></thead>
+        <tbody>{% for p in peers %}
+          <tr><td><a class="fw-600" href="{{ url_for('market.detail', stock_id=p.stock_id) }}">{{ p.symbol }}</a> <span class="fs-11 muted">{{ p.company_name }}</span></td>
+            <td class="r">{{ ltp(p) }}</td><td class="r">{{ change(p) }}</td><td class="r num">{{ p.market_cap_cr|num(0) }}</td></tr>
+        {% endfor %}</tbody></table></div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-xl-4">
+    <div id="order-panel" class="mb-3" style="position: sticky; top: 104px">
+      {% if is_investor and s.is_active %}
+        <form class="ticket {{ 'sell' if side == 'SELL' }}" data-inline data-result="#inlineResult" data-ltp="{{ s.current_price }}"
+              data-held="{{ holding.total_quantity if holding else 0 }}" autocomplete="off" novalidate>
+          {% include "_ticket_fields.html" %}
+        </form>
+        <div id="inlineResult" class="card-x p-3 mt-3 d-none"></div>
+      {% elif not current_user %}
+        <div class="card-x p-4 text-center">
+          <i class="bi bi-lock fs-28 text-accent"></i>
+          <h3 class="fs-15 fw-700 mt-2">Sign in to trade {{ s.symbol }}</h3>
+          <p class="muted fs-13">Open a free paper-trading account with ₹1,00,000 virtual cash.</p>
+          <a href="{{ url_for('auth.login', next=request.path) }}" class="btn btn-primary w-100">Sign in</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-soft w-100 mt-2">Create account</a>
+        </div>
+      {% elif not s.is_active %}
+        <div class="card-x p-4 text-center muted">Trading in this stock is suspended by the exchange administrator.</div>
+      {% else %}
+        <div class="card-x p-4 text-center muted">Administrator accounts cannot place orders.</div>
+      {% endif %}
+
+      {% if is_investor %}
+      <div class="card-x mt-3">
+        <div class="hd"><h3><i class="bi bi-briefcase"></i> Your position</h3>
+          <button class="btn btn-soft btn-sm" data-watch-toggle="{{ s.stock_id }}" data-label><i class="bi {{ 'bi-star-fill text-warn' if in_watchlist else 'bi-star' }}"></i> {{ 'Watching' if in_watchlist else 'Watch' }}</button></div>
+        <div class="bd">
+          {% if holding %}
+          <div class="row g-3">
+            <div class="col-6 kv"><span class="k">Quantity</span><span class="v num">{{ holding.total_quantity }}</span></div>
+            <div class="col-6 kv"><span class="k">Avg. cost</span><span class="v num">{{ holding.average_buy_price|inr }}</span></div>
+            <div class="col-6 kv"><span class="k">Invested</span><span class="v num">{{ holding.total_investment|inr }}</span></div>
+            <div class="col-6 kv"><span class="k">P&amp;L</span><span class="v num {{ holding.profit_loss|tone }}">{{ holding.profit_loss|signed }} <span class="fs-12">({{ holding.profit_loss_percent|pct }})</span></span></div>
+          </div>
+          {% else %}<div class="muted fs-13">You don't hold {{ s.symbol }} yet.</div>{% endif %}
+        </div>
+      </div>
+
+      <div class="card-x mt-3">
+        <div class="hd"><h3><i class="bi bi-bell"></i> Price alert</h3><span class="fs-11 muted">fired by a DB trigger</span></div>
+        <div class="bd">
+          <form method="post" action="{{ url_for('watchlist.alert_create') }}" class="d-flex gap-2">
+            {{ csrf() }}<input type="hidden" name="stock_id" value="{{ s.stock_id }}"><input type="hidden" name="next" value="{{ request.path }}">
+            <select class="form-select form-select-sm" name="condition" style="max-width: 110px"><option value="ABOVE">Above</option><option value="BELOW">Below</option></select>
+            <input class="form-control form-control-sm num" name="target_price" type="number" step="0.05" min="0.05" placeholder="₹ target" required>
+            <button class="btn btn-primary btn-sm">Set</button>
+          </form>
+          {% for a in alerts %}
+          <div class="d-flex justify-content-between align-items-center mt-2 fs-12">
+            <span><i class="bi bi-bell-fill text-warn"></i> {{ a.alert_condition|lower }} <b class="num">{{ a.target_price|inr }}</b></span>
+            <form method="post" action="{{ url_for('watchlist.alert_cancel', alert_id=a.alert_id) }}">{{ csrf() }}<input type="hidden" name="next" value="{{ request.path }}">
+              <button class="btn btn-ghost btn-sm">Cancel</button></form>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
 </div>
 {% endblock %}
 
-{% block extra_scripts %}
+{% block scripts %}
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    const history = {{ history | tojson | safe }};
-    const labels = history.map(h => (h.recorded_at ? h.recorded_at.substring(5, 16) : ''));
-    const prices = history.map(h => parseFloat(h.price));
-    initStockHistoryChart('stockHistoryCanvas', labels, prices, "{{ stock.symbol }}");
-
-    // Live order calculator
-    const stockPrice = {{ stock.current_price }};
-    const buyQty = document.getElementById('buyQty');
-    const buyTotal = document.getElementById('buyTotal');
-    const sellQty = document.getElementById('sellQty');
-    const sellTotal = document.getElementById('sellTotal');
-
-    if (buyQty && buyTotal) {
-        buyQty.addEventListener('input', function () {
-            const qty = parseInt(buyQty.value, 10) || 0;
-            buyTotal.textContent = '₹' + (qty * stockPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 });
-        });
-    }
-
-    if (sellQty && sellTotal) {
-        sellQty.addEventListener('input', function () {
-            const qty = parseInt(sellQty.value, 10) || 0;
-            sellTotal.textContent = '₹' + (qty * stockPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 });
-        });
-    }
-});
+  (function () {
+    const c = SPCharts.candles(document.getElementById('candleChart'), "{{ url_for('api.candles', stock_id=stock.stock_id) }}",
+      { days: 183, stockId: '{{ stock.stock_id }}' });
+    document.querySelectorAll('#rangeSeg [data-days]').forEach((b) => b.addEventListener('click', () => {
+      document.querySelectorAll('#rangeSeg button').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      if (c) c.load(b.dataset.days);
+    }));
+  })();
 </script>
 {% endblock %}

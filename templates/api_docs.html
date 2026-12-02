@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}REST API Documentation & Explorer{% endblock %}
+{% block body %}
+<div class="home" style="max-width: 1100px; margin: 0 auto; padding: 24px 16px;">
+
+  <nav class="pill-nav mb-4" aria-label="Primary">
+    <a href="{{ url_for('landing') }}" class="brand">
+      <span class="brand-mark"><i class="bi bi-activity"></i></span>
+      <span>StockPulse</span>
+    </a>
+    <div class="links">
+      <a href="{{ url_for('landing') }}">Home</a>
+      <a href="{{ url_for('market.index') }}">Market</a>
+      <a href="{{ url_for('dbms.overview') }}">DBMS Lab</a>
+      <a href="{{ url_for('api.api_index') }}" class="active fw-600">REST API</a>
+    </div>
+    <div class="ms-auto d-flex gap-2 align-items-center">
+      <button class="icon-btn" data-theme-toggle aria-label="Toggle appearance"><i class="bi bi-moon-stars"></i></button>
+      {% if current_user %}
+        <a href="{{ url_for('dashboard.index') if user_role == 'USER' else url_for('admin.dashboard') }}" class="btn btn-soft">Dashboard</a>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}" class="btn btn-soft">Sign in</a>
+      {% endif %}
+    </div>
+  </nav>
+
+  <header class="mb-4 text-start">
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <span class="chip accent fw-600">v1.0 REST API</span>
+      <span class="chip up"><i class="bi bi-database me-1"></i> {{ db_label }}</span>
+      <span class="chip"><i class="bi bi-lightning-charge me-1"></i> Live JSON</span>
+    </div>
+    <h1 style="font-size: 2.2rem; font-weight: 800; margin-bottom: 8px;">REST API Directory & Live Explorer</h1>
+    <p class="text-secondary" style="font-size: 1.05rem; max-width: 780px;">
+      StockPulse exposes a high-performance JSON API powering the real-time trading terminal, live price ticker, market simulator, and analytical charts. You can test each endpoint live below.
+    </p>
+  </header>
+
+  <div class="d-flex flex-column gap-3 mb-5">
+
+    <!-- Endpoint 1: /api/live -->
+    <div class="card-x p-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary px-2 py-1 fs-12 mono fw-600">GET</span>
+          <span class="mono fw-bold fs-15">/api/live</span>
+          <span class="chip fs-11">Public</span>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="/api/live" target="_blank" class="btn btn-ghost btn-sm fs-12"><i class="bi bi-box-arrow-up-right me-1"></i> Open Raw JSON</a>
+          <button class="btn btn-primary btn-sm fs-12" onclick="testApi('/api/live', 'res-live')"><i class="bi bi-play-fill me-1"></i> Test Live</button>
+        </div>
+      </div>
+      <p class="fs-13 text-secondary mb-2">
+        Polled by client terminals every 4 seconds. Advances the market simulator tick and returns live equity quotes, index value, market state (OPEN/CLOSED), and the authenticated user's portfolio P&L.
+      </p>
+      <pre id="res-live" class="d-none bg-dark text-light p-3 rounded fs-12 mono mt-2" style="max-height: 250px; overflow-y: auto;"></pre>
+    </div>
+
+    <!-- Endpoint 2: /api/db-status -->
+    <div class="card-x p-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary px-2 py-1 fs-12 mono fw-600">GET</span>
+          <span class="mono fw-bold fs-15">/api/db-status</span>
+          <span class="chip fs-11">Public</span>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="/api/db-status" target="_blank" class="btn btn-ghost btn-sm fs-12"><i class="bi bi-box-arrow-up-right me-1"></i> Open Raw JSON</a>
+          <button class="btn btn-primary btn-sm fs-12" onclick="testApi('/api/db-status', 'res-db')"><i class="bi bi-play-fill me-1"></i> Test Live</button>
+        </div>
+      </div>
+      <p class="fs-13 text-secondary mb-2">
+        Health probe verifying active relational database connectivity and storage engine metadata (`mysql` / `sqlite`).
+      </p>
+      <pre id="res-db" class="d-none bg-dark text-light p-3 rounded fs-12 mono mt-2" style="max-height: 200px; overflow-y: auto;"></pre>
+    </div>
+
+    <!-- Endpoint 3: /api/stocks/search -->
+    <div class="card-x p-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary px-2 py-1 fs-12 mono fw-600">GET</span>
+          <span class="mono fw-bold fs-15">/api/stocks/search?q={query}</span>
+          <span class="chip fs-11">Public</span>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="/api/stocks/search?q=tata" target="_blank" class="btn btn-ghost btn-sm fs-12"><i class="bi bi-box-arrow-up-right me-1"></i> Open Raw JSON</a>
+          <button class="btn btn-primary btn-sm fs-12" onclick="testApi('/api/stocks/search?q=tata', 'res-search')"><i class="bi bi-play-fill me-1"></i> Test Live (q=tata)</button>
+        </div>
+      </div>
+      <p class="fs-13 text-secondary mb-2">
+        Quick-search autocomplete lookup for stocks matching symbol, company name, or sector. Backed by B-Tree index range lookups.
+      </p>
+      <pre id="res-search" class="d-none bg-dark text-light p-3 rounded fs-12 mono mt-2" style="max-height: 250px; overflow-y: auto;"></pre>
+    </div>
+
+    <!-- Endpoint 4: /api/stocks/<id> -->
+    <div class="card-x p-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary px-2 py-1 fs-12 mono fw-600">GET</span>
+          <span class="mono fw-bold fs-15">/api/stocks/&lt;stock_id&gt;</span>
+          <span class="chip fs-11">Public</span>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="/api/stocks/1" target="_blank" class="btn btn-ghost btn-sm fs-12"><i class="bi bi-box-arrow-up-right me-1"></i> Open Raw JSON</a>
+          <button class="btn btn-primary btn-sm fs-12" onclick="testApi('/api/stocks/1', 'res-stock')"><i class="bi bi-play-fill me-1"></i> Test Live (ID: 1)</button>
+        </div>
+      </div>
+      <p class="fs-13 text-secondary mb-2">
+        Detailed instrument quote including symbol, sector, exchange, current market price, previous close, day range, 52-week extremes, and market cap.
+      </p>
+      <pre id="res-stock" class="d-none bg-dark text-light p-3 rounded fs-12 mono mt-2" style="max-height: 250px; overflow-y: auto;"></pre>
+    </div>
+
+    <!-- Endpoint 5: /api/stocks/<id>/candles -->
+    <div class="card-x p-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary px-2 py-1 fs-12 mono fw-600">GET</span>
+          <span class="mono fw-bold fs-15">/api/stocks/&lt;stock_id&gt;/candles?days=30</span>
+          <span class="chip fs-11">Public</span>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="/api/stocks/1/candles?days=30" target="_blank" class="btn btn-ghost btn-sm fs-12"><i class="bi bi-box-arrow-up-right me-1"></i> Open Raw JSON</a>
+          <button class="btn btn-primary btn-sm fs-12" onclick="testApi('/api/stocks/1/candles?days=30', 'res-candles')"><i class="bi bi-play-fill me-1"></i> Test Live (days=30)</button>
+        </div>
+      </div>
+      <p class="fs-13 text-secondary mb-2">
+        Historical OHLC candlestick data from `Stock_Price_History` combined with SQL window-function computed technical moving averages (`SMA20`, `SMA50`).
+      </p>
+      <pre id="res-candles" class="d-none bg-dark text-light p-3 rounded fs-12 mono mt-2" style="max-height: 250px; overflow-y: auto;"></pre>
+    </div>
+
+    <!-- Endpoint 6: /api/portfolio/charts -->
+    <div class="card-x p-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary px-2 py-1 fs-12 mono fw-600">GET</span>
+          <span class="mono fw-bold fs-15">/api/portfolio/charts</span>
+          <span class="chip warn fs-11">Auth Required</span>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-primary btn-sm fs-12" onclick="testApi('/api/portfolio/charts', 'res-charts')"><i class="bi bi-play-fill me-1"></i> Test Live</button>
+        </div>
+      </div>
+      <p class="fs-13 text-secondary mb-2">
+        Aggregates the signed-in investor's sector distribution and asset breakdown for Chart.js doughnut diagrams.
+      </p>
+      <pre id="res-charts" class="d-none bg-dark text-light p-3 rounded fs-12 mono mt-2" style="max-height: 200px; overflow-y: auto;"></pre>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+async function testApi(url, targetId) {
+  const el = document.getElementById(targetId);
+  el.classList.remove('d-none');
+  el.textContent = 'Fetching ' + url + ' ...';
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    el.textContent = JSON.stringify(data, null, 2);
+  } catch (err) {
+    el.textContent = 'Error: ' + err.message;
+  }
+}
+</script>
+{% endblock %}

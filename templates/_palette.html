@@ -1,0 +1,16 @@
+<div class="modal fade" id="paletteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog" style="max-width: 560px; margin-top: 12vh">
+    <div class="modal-content">
+      <div class="d-flex align-items-center gap-2 px-3 border-bottom" style="border-color: var(--border) !important">
+        <i class="bi bi-search muted"></i>
+        <input class="form-control palette-input" id="paletteInput" placeholder="Search by symbol or company…" autocomplete="off">
+        <kbd>Esc</kbd>
+      </div>
+      <div class="palette-list p-2" id="paletteList"></div>
+      <div class="px-3 py-2 border-top fs-11 muted d-flex gap-3" style="border-color: var(--border) !important">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> navigate</span><span><kbd>Enter</kbd> open</span>
+        {% if is_investor %}<span><kbd>B</kbd> / <kbd>S</kbd> quick order</span>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>

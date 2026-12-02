@@ -1,0 +1,54 @@
+{% extends "_investor.html" %}
+{% from "_macros.html" import csrf, empty, status, side %}
+{% block title %}Orders{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Orders</h1><p>Every order is a row in <code>Orders</code>; executed ones link 1:1 to the immutable <code>Transactions</code> trade book.</p></div>
+  <button class="btn btn-primary" data-open-palette><i class="bi bi-plus-lg"></i> New order</button>
+</div>
+
+<div class="seg mb-3">
+  {% set total_hist = (counts.get('EXECUTED', 0) + counts.get('CANCELLED', 0) + counts.get('REJECTED', 0)) %}
+  <a href="{{ url_for('trade.orders', tab='OPEN') }}" class="{{ 'active' if tab == 'OPEN' }}">Open <span class="count">{{ counts.get('PENDING', 0) }}</span></a>
+  <a href="{{ url_for('trade.orders', tab='HISTORY') }}" class="{{ 'active' if tab == 'HISTORY' }}">All history <span class="count">{{ total_hist }}</span></a>
+  <a href="{{ url_for('trade.orders', tab='EXECUTED') }}" class="{{ 'active' if tab == 'EXECUTED' }}">Executed <span class="count">{{ counts.get('EXECUTED', 0) }}</span></a>
+  <a href="{{ url_for('trade.orders', tab='CANCELLED') }}" class="{{ 'active' if tab == 'CANCELLED' }}">Cancelled <span class="count">{{ counts.get('CANCELLED', 0) }}</span></a>
+  <a href="{{ url_for('trade.orders', tab='REJECTED') }}" class="{{ 'active' if tab == 'REJECTED' }}">Rejected <span class="count">{{ counts.get('REJECTED', 0) }}</span></a>
+</div>
+
+<div class="card-x">
+  {% if orders %}
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Order #</th><th>Placed</th><th>Instrument</th><th>Type</th><th class="r">Qty</th><th class="r">{{ 'Limit / LTP' if tab == 'OPEN' else 'Price' }}</th><th class="r">Value</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+      <tr>
+        <td class="mono fs-12 muted">#{{ o.order_id }}</td>
+        <td class="fs-12">{{ o.placed_at|dt('%d %b %Y') }}<div class="muted fs-11">{{ o.placed_at|dt('%H:%M:%S') }}</div></td>
+        <td>{{ side(o.order_side) }} <a href="{{ url_for('market.detail', stock_id=o.stock_id) }}" class="fw-600 ms-1">{{ o.symbol }}</a><div class="fs-11 muted">{{ o.company_name }}</div></td>
+        <td><span class="chip">{{ o.order_type }}</span></td>
+        <td class="r num">{{ o.quantity }}</td>
+        <td class="r num">
+          {% if o.status == 'PENDING' %}{{ o.limit_price|num }}<div class="fs-11 muted">LTP <span data-ltp="{{ o.stock_id }}">{{ o.current_price|num }}</span></div>
+          {% else %}{{ (o.executed_price or o.limit_price or 0)|num }}{% endif %}
+        </td>
+        <td class="r num">{% if o.net_amount %}{{ o.net_amount|inr }}<div class="fs-11 muted">incl. ₹{{ o.charges|num }} chg</div>{% else %}{{ (o.quantity * (o.limit_price or o.current_price))|inr }}{% endif %}</td>
+        <td>{{ status(o.status) }}<div class="fs-11 muted mt-1" style="max-width: 260px">{{ o.status_reason or '' }}</div></td>
+        <td class="r">
+          {% if o.status == 'PENDING' %}
+          <form method="post" action="{{ url_for('trade.cancel', order_id=o.order_id) }}" data-confirm="Cancel order #{{ o.order_id }}?">
+            {{ csrf() }}<input type="hidden" name="next" value="{{ request.full_path }}">
+            <button class="btn btn-soft btn-sm"><i class="bi bi-x-lg"></i> Cancel</button>
+          </form>
+          {% elif o.transaction_id %}<a class="fs-12" href="{{ url_for('transactions.index', transaction_id=o.transaction_id) }}">Trade #{{ o.transaction_id }}</a>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+    {{ empty('receipt', 'No open orders' if tab == 'OPEN' else 'No orders here', 'Limit orders wait here until the price reaches your limit; the matching engine fills them automatically.' if tab == 'OPEN' else '') }}
+  {% endif %}
+  <div class="ft"><i class="bi bi-diagram-2"></i> State machine enforced by trigger <code>trg_orders_state_machine</code>: PENDING → EXECUTED | CANCELLED | REJECTED. Rejected orders are recorded using <code>SAVEPOINT</code> + partial rollback.</div>
+</div>
+{% endblock %}
